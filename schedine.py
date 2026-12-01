@@ -193,6 +193,38 @@ def multiple(pool):
     return out
 
 
+GIORNI = {"Lun": "Lunedì", "Mar": "Martedì", "Mer": "Mercoledì", "Gio": "Giovedì",
+          "Ven": "Venerdì", "Sab": "Sabato", "Dom": "Domenica"}
+
+
+def multiple_giorno(pool, k=4, lo=0.62, hi=0.88):
+    """Una multipla per ogni giorno, con partite solo di quel giorno."""
+    giorni = {}
+    for pt in pool:
+        giorni.setdefault(pt["ts"][:10], []).append(pt)
+    out = []
+    for giorno in sorted(giorni)[:7]:
+        scelte = []
+        for pt in giorni[giorno]:
+            c = [(p, s) for s, p in _solo_gol(pt).items() if lo <= p <= hi]
+            if c:
+                p, s = max(c)
+                scelte.append((p, pt, s))
+        scelte = sorted(scelte, key=lambda x: -x[0])[:k]
+        if len(scelte) < 3:
+            continue
+        scelte.sort(key=lambda x: x[1]["ts"])
+        tot = float(np.prod([p for p, _, _ in scelte]))
+        g = scelte[0][1]["when"].split(",")[0]
+        g = GIORNI.get(g[:3], g[:3]) + g[3:]
+        out.append({"nome": g, "giorno": giorno,
+                    "descr": f"{len(scelte)} selezioni, tutte il {g.split(' ', 1)[1]}",
+                    "legs": [_gamba(pt, s, p) for p, pt, s in scelte],
+                    "p_tot": round(tot, 4), "q_fair": round(1 / tot, 2),
+                    "qmin_tot": round(float(np.prod([MARGINE / p for p, _, _ in scelte])), 2)})
+    return out
+
+
 def mycombo_giorno(pool, n=5):
     righe = []
     for pt in pool:
@@ -280,4 +312,4 @@ def arricchisci(partite):
         if x.get("storico"):  # le schedine usano solo partite con storico per entrambe le squadre
             pool.append({"label": f"{x['h']} - {x['a']}", "lega": x["lega_nome"], "when": x["when"],
                          "ts": x["ts"], "an": an, "quote": q, "combo": combo})
-    return {"scalata": scalata(pool), "multiple": multiple(pool), "mycombo": mycombo_giorno(pool), "statistiche": statistiche(pool), "partite_usate": len(pool)}
+    return {"scalata": scalata(pool), "multiple": multiple_giorno(pool), "mycombo": mycombo_giorno(pool), "statistiche": statistiche(pool), "partite_usate": len(pool)}

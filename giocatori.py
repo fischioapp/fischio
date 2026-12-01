@@ -30,13 +30,29 @@ ESPN = "https://site.api.espn.com/apis/site/v2/sports/soccer/{}/{}"
 UA = {"User-Agent": "Mozilla/5.0 (pronostici-app)"}
 
 # da dove si impara (storico) ...
-STORICO = ["ita.1", "eng.1", "esp.1", "ger.1", "fra.1", "uefa.champions", "uefa.europa"]
-# ... e per quali competizioni dell'app si mostrano i giocatori (codice app -> slug ESPN)
+# per quali competizioni dell'app si mostrano giocatori e statistiche (codice app -> slug ESPN)
 COMPETIZIONI = {"SA": "ita.1", "PL": "eng.1", "PD": "esp.1", "BL1": "ger.1", "FL1": "fra.1",
+                "DED": "ned.1", "PPL": "por.1", "ELC": "eng.2", "T1": "tur.1", "SC0": "sco.1", "B1": "bel.1",
                 "CL": "uefa.champions", "EL": "uefa.europa", "ECL": "uefa.europa.conf",
                 "CI": "ita.coppa_italia", "SCI": "ita.super_cup", "FAC": "eng.fa", "EFL": "eng.league_cup",
                 "CDR": "esp.copa_del_rey", "SCE": "esp.super_cup", "DFB": "ger.dfb_pokal",
-                "CDF": "fra.coupe_de_france"}
+                "CDF": "fra.coupe_de_france", "KNV": "ned.cup", "TDP": "por.taca.portugal",
+                "SFA": "sco.tennents"}
+# da dove si impara: tutte le competizioni sopra (le partite di coppa contano per le squadre)
+STORICO = sorted(set(COMPETIZIONI.values()))
+VERSIONE_DB = 2            # cambia quando cambia cosa si salva: lo storico si riscarica
+# statistiche di squadra ESPN mostrate nella scheda partita: chiave, nome, decimali
+STAT_SQUADRA = [("possessionPct", "Possesso palla", "%"), ("totalShots", "Tiri totali", 1),
+                ("shotsOnTarget", "Tiri in porta", 1), ("saves", "Parate del portiere", 1),
+                ("wonCorners", "Calci d'angolo", 1), ("foulsCommitted", "Falli", 1),
+                ("punizioni", "Calci di punizione", 1), ("offsides", "Fuorigioco", 1),
+                ("totalPasses", "Passaggi", 0), ("passPct", "Precisione passaggi", "%"),
+                ("totalCrosses", "Cross", 1), ("totalTackles", "Contrasti", 1),
+                ("interceptions", "Intercetti", 1), ("totalClearance", "Respinte", 1),
+                ("yellowCards", "Cartellini gialli", 1)]
+CHIAVI_ESPN = ["possessionPct", "totalShots", "shotsOnTarget", "saves", "wonCorners", "foulsCommitted",
+               "offsides", "totalPasses", "accuratePasses", "totalCrosses", "totalTackles",
+               "interceptions", "totalClearance", "yellowCards"]
 MESI_INDIETRO = 2          # quanto storico scaricare la prima volta
 ULTIME = 10                # partite tenute per squadra
 FORMA = 5                  # partite usate per stimare i minuti
@@ -118,13 +134,32 @@ def leggi_partita(s):
                           int(st.get("yellowCards", 0)), int(st.get("redCards", 0)),
                           int(st.get("foulsCommitted", 0)), bool(p.get("starter"))])
         out[r["team"]["id"]] = {"nome": r["team"].get("displayName"), "righe": righe}
+    # statistiche di squadra (possesso, tiri, passaggi...) e quelle subite dall'avversario
+    tot = {}
+    for t in (s.get("boxscore") or {}).get("teams") or []:
+        v = {}
+        for x in t.get("statistics") or []:
+            if x.get("name") in CHIAVI_ESPN:
+                try:
+                    v[x["name"]] = float(x.get("displayValue"))
+                except (TypeError, ValueError):
+                    pass
+        if len(v) >= 6:
+            tot[t["team"]["id"]] = v
+    if len(tot) == 2:
+        a, b = list(tot)
+        for x, y in ((a, b), (b, a)):
+            if x in out:
+                out[x]["t"], out[x]["c"] = tot[x], tot[y]
     return s["header"]["id"], data, out
 
 
 def aggiorna_storico(db, oggi):
     mesi = sorted({(oggi - dt.timedelta(days=30 * i)).strftime("%Y%m") for i in range(MESI_INDIETRO + 1)})
     elenchi = [(slug, m) for slug in STORICO for m in mesi]
-    with ThreadPoolExecutor(max_workers=8) as ex:
+    if db.get("versione") != VERSIONE_DB:   # formato vecchio: si riscarica lo storico
+        db["eventi"], db["squadre"], db["versione"] = [], {}, VERSIONE_DB
+    with ThreadPoolExecutor(max_workers=10) as ex:
         tabelloni = list(ex.map(lambda x: _get(x[0], "scoreboard", {"dates": x[1]}), elenchi))
     fatti = set(db["eventi"])
     da_fare = []
@@ -142,7 +177,7 @@ def aggiorna_storico(db, oggi):
             return None
 
     nuove = 0
-    with ThreadPoolExecutor(max_workers=8) as ex:
+    with ThreadPoolExecutor(max_workers=12) as ex:
         for ris in ex.map(scarica, da_fare):
             if not ris:
                 continue
@@ -153,7 +188,10 @@ def aggiorna_storico(db, oggi):
                 sq = db["squadre"].setdefault(tid, {"nome": v["nome"], "partite": []})
                 sq["nome"] = v["nome"]
                 if not any(p["id"] == eid for p in sq["partite"]):
-                    sq["partite"].append({"id": eid, "data": data, "g": v["righe"]})
+                    voce = {"id": eid, "data": data, "g": v["righe"]}
+                    if v.get("t"):
+                        voce["t"], voce["c"] = v["t"], v["c"]
+                    sq["partite"].append(voce)
                 sq["partite"] = sorted(sq["partite"], key=lambda p: p["data"])[-ULTIME:]
             controlla_previsioni(db, eid, squadre)
     db["eventi"] = sorted(fatti)[-6000:]
@@ -212,6 +250,52 @@ def stima(sq, sot_attesi=None, gialli_attesi=None):
                     "amm": round(1 - math.exp(-l_gi), 3),
                     "sot_tot": t["sot"], "gialli_tot": t["gialli"], "min_tot": t["min"]})
     return out
+
+
+def _valori(t, c):
+    """Da statistiche ESPN grezze a quelle mostrate (aggiunge punizioni e precisione passaggi)."""
+    v = dict(t)
+    v["punizioni"] = c.get("foulsCommitted", 0) + c.get("offsides", 0)
+    if t.get("totalPasses"):
+        v["passPct"] = 100 * t.get("accuratePasses", 0) / t["totalPasses"]
+    return v
+
+
+def _media(partite, chi):
+    L = [_valori(p["t"], p["c"]) if chi == "t" else _valori(p["c"], p["t"]) for p in partite if p.get("t")]
+    if len(L) < 3:
+        return None
+    return {k: sum(x.get(k, 0) for x in L) / len(L) for k, _, _ in STAT_SQUADRA}
+
+
+def _righe(h, a):
+    out = []
+    for k, nome, dec in STAT_SQUADRA:
+        if k not in h or k not in a or (h[k] == 0 and a[k] == 0):
+            continue
+        out.append([nome, round(h[k], 1), round(a[k], 1), dec])
+    return out
+
+
+def statistiche_attese(sh, sa):
+    """Media tra quello che una squadra fa e quello che l'altra concede (ultime partite)."""
+    fh, ch = _media(sh["partite"], "t"), _media(sh["partite"], "c")
+    fa, ca = _media(sa["partite"], "t"), _media(sa["partite"], "c")
+    if not (fh and fa and ch and ca):
+        return None
+    h = {k: (fh[k] + ca[k]) / 2 for k in fh}
+    a = {k: (fa[k] + ch[k]) / 2 for k in fa}
+    tot = h["possessionPct"] + a["possessionPct"]
+    if tot:
+        h["possessionPct"], a["possessionPct"] = 100 * h["possessionPct"] / tot, 100 * a["possessionPct"] / tot
+    return _righe(h, a)
+
+
+def statistiche_reali(sh, sa, eid):
+    p = next((p for p in sh["partite"] if p["id"] == eid and p.get("t")), None)
+    if not p:
+        return None
+    return _righe(_valori(p["t"], p["c"]), _valori(p["c"], p["t"]))
 
 
 def controlla_previsioni(db, eid, squadre):
@@ -336,7 +420,7 @@ def bilancio(db, passato=None):
 # ------------------------------------------------------------------ collegamento alle partite dell'app
 def eventi_in_programma(oggi, giorni):
     slug_usati = sorted(set(COMPETIZIONI.values()))
-    lavori = [(s, (oggi + dt.timedelta(days=d)).strftime("%Y%m%d")) for s in slug_usati for d in range(0, giorni + 1)]
+    lavori = [(s, (oggi + dt.timedelta(days=d)).strftime("%Y%m%d")) for s in slug_usati for d in range(-2, giorni + 1)]
     with ThreadPoolExecutor(max_workers=10) as ex:
         risposte = list(ex.map(lambda x: _get(x[0], "scoreboard", {"dates": x[1]}), lavori))
     eventi = {}
@@ -373,7 +457,7 @@ def arricchisci(partite, oggi, giorni=7):
     fatte = 0
     for m in partite:
         slug = COMPETIZIONI.get(m["lega"])
-        if not slug or m.get("stato") != "programmata":
+        if not slug:
             continue
         quando = dt.datetime.fromisoformat(m["ts"]).astimezone(dt.timezone.utc)
         candidati = [e for e in per_slug.get(slug, []) if abs((e["utc"] - quando).total_seconds()) < 6 * 3600]
@@ -385,6 +469,15 @@ def arricchisci(partite, oggi, giorni=7):
         sh, sa = db["squadre"].get(ev["h"]["id"]), db["squadre"].get(ev["a"]["id"])
         if not sh or not sa:
             continue
+        if m.get("stato") != "programmata":
+            reali = statistiche_reali(sh, sa, ev["id"])
+            if reali:
+                m["s_reali"] = reali
+            continue
+        attese = statistiche_attese(sh, sa)
+        if attese:
+            gol = [r for r in m.get("s") or [] if r[0] == "Gol attesi"]
+            m["s"] = gol + [r for r in attese]
         raw = m.get("raw") or {}
         tp, am = raw.get("tiri_porta"), raw.get("ammonizioni")
         casa = stima(sh, tp[0] if tp else None, am[0] if am else None)
