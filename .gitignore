@@ -3,7 +3,7 @@ __pycache__/
 *.tmp
 _vecchia_versione/
 _lavoro/
-dati/
+dati/*
 !dati/geo.json
 token.txt
 pubblica.bat
