@@ -1,0 +1,455 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#050507">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Fischio">
+<meta name="description" content="Pronostici statistici su tutti i campionati, aggiornati ogni 3 ore.">
+<title>Fischio · pronostici calcio</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icone/icona-192.png">
+<link rel="apple-touch-icon" href="icone/apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;700&family=Unbounded:wght@500;800&display=swap">
+<style>
+/* Fischio: sfondo nero, dettagli con la sfumatura del logo (rosa, giallo, celeste) */
+:root{color-scheme:dark;--bg:#050507;--panel:#101015;--panel2:#16161d;--ink:#f4f3ff;--mute:#a3a1bd;--line:rgba(255,255,255,.11);--soft:rgba(255,255,255,.07);
+--home:#ff5d73;--draw:#ffd166;--away:#4cc9f0;--ok:#5be3a1;--ko:#ff7d8f;
+--grad:linear-gradient(120deg,#ff5d73,#ffd166 52%,#4cc9f0);--disp:Unbounded,sans-serif;--sans:Figtree,system-ui,sans-serif}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html{background:var(--bg)}
+body{margin:0;color:var(--ink);font-family:var(--sans);font-size:15px;line-height:1.5;background:var(--bg);background-image:radial-gradient(55% 32% at 0 0,rgba(255,93,115,.16),transparent 70%),radial-gradient(55% 34% at 100% 4%,rgba(76,201,240,.14),transparent 70%);background-repeat:no-repeat;min-height:100vh;overscroll-behavior-y:contain;font-variant-numeric:tabular-nums}
+main{max-width:820px;margin:0 auto;padding:calc(env(safe-area-inset-top,0px) + 16px) 14px calc(env(safe-area-inset-bottom,0px) + 100px)}
+button{font:inherit;color:var(--ink);cursor:pointer;background:none}
+button:focus-visible,input:focus-visible{outline:2px solid var(--draw);outline-offset:2px}
+.gt{background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent}
+.top{display:flex;align-items:center;gap:10px;justify-content:space-between}
+.brand{display:flex;align-items:center;gap:10px;font-family:var(--disp);font-weight:800;font-size:1.45rem;letter-spacing:-.03em}
+.brand svg{width:38px;height:38px;filter:drop-shadow(0 6px 16px rgba(255,93,115,.45))}
+.right{display:flex;align-items:center;gap:8px}
+.stato{font-size:.78rem;color:var(--mute)}
+.icon{width:38px;height:38px;border-radius:12px;border:1px solid transparent;background:linear-gradient(var(--panel),var(--panel)) padding-box,var(--grad) border-box;display:grid;place-items:center;padding:0}
+.icon svg{width:17px;height:17px;fill:none;stroke:var(--ink);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.icon.girando svg{animation:gira 1s linear infinite}@keyframes gira{to{transform:rotate(360deg)}}
+/* barra in basso */
+.dock{position:fixed;left:0;right:0;bottom:0;z-index:20;display:flex;justify-content:center;padding:10px 12px calc(env(safe-area-inset-bottom,0px) + 10px);background:linear-gradient(transparent,var(--bg) 40%)}
+.dock nav{display:flex;gap:4px;padding:5px;border-radius:20px;border:1px solid var(--line);background:rgba(16,16,21,.92);backdrop-filter:blur(12px);width:100%;max-width:460px}
+.dock button{flex:1;border:0;border-radius:15px;padding:8px 4px 6px;font-size:.74rem;font-weight:600;color:var(--mute);display:flex;flex-direction:column;align-items:center;gap:2px}
+.dock button svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.dock button[aria-pressed="true"]{background:var(--grad);color:#050507}
+/* filtri */
+.cerca{display:block;margin-top:16px;position:relative}
+.cerca input{width:100%;font:inherit;font-size:16px;padding:11px 14px 11px 40px;border-radius:14px;border:1px solid var(--line);background:var(--panel);color:var(--ink)}
+.cerca svg{position:absolute;left:13px;top:50%;transform:translateY(-50%);width:18px;height:18px;fill:none;stroke:var(--mute);stroke-width:2}
+.scroll{display:flex;gap:8px;overflow-x:auto;padding:12px 2px 2px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+.scroll::-webkit-scrollbar{display:none}
+.chip,.sub button{flex:0 0 auto;padding:7px 14px;border-radius:999px;border:1px solid var(--line);background:var(--panel);font-size:.88rem;white-space:nowrap}
+.chip small{color:var(--mute);margin-left:5px}
+.chip[aria-pressed="true"],.sub button[aria-pressed="true"]{background:var(--grad);color:#050507;border-color:transparent;font-weight:600}
+.chip[aria-pressed="true"] small{color:inherit;opacity:.7}
+.sub{display:flex;gap:8px;flex-wrap:wrap;margin-top:16px}
+/* elenco partite */
+.giorno{font-family:var(--disp);font-weight:500;font-size:.95rem;margin:24px 4px 10px;display:inline-block;background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent}
+.giorno::first-letter{text-transform:uppercase}
+.lista{display:flex;flex-direction:column;gap:8px}
+.riga{display:grid;grid-template-columns:46px 1fr auto;align-items:center;gap:10px;width:100%;text-align:left;border:1px solid var(--line);background:var(--panel);border-radius:16px;padding:12px}
+.riga:active{border-color:transparent;background:linear-gradient(var(--panel2),var(--panel2)) padding-box,var(--grad) border-box}
+.riga .ora{font-family:var(--disp);font-weight:500;font-size:.8rem;text-align:center}
+.riga .sq{min-width:0;display:flex;flex-direction:column;gap:4px}
+.riga .sq b{display:flex;align-items:center;gap:8px;font-weight:600;white-space:nowrap;overflow:hidden}
+.riga .sq b span{overflow:hidden;text-overflow:ellipsis}
+.riga .sq small{color:var(--mute);font-size:.74rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.riga .pr{display:grid;grid-template-columns:repeat(3,34px);gap:4px;text-align:center;font-size:.82rem;font-weight:700;color:var(--mute)}
+.riga .pr span{display:flex;flex-direction:column;padding:4px 0 3px;border-radius:9px;background:var(--soft);line-height:1.15}
+.riga .pr small{font-size:.62rem;font-weight:600;opacity:.75}
+.riga .pr span.mx{color:#050507}
+.riga .pr span.mx.e0{background:var(--home)}.riga .pr span.mx.e1{background:var(--draw)}.riga .pr span.mx.e2{background:var(--away)}
+.riga .ris{font-family:var(--disp);font-weight:800;font-size:1.05rem;padding:6px 10px;border-radius:10px;background:var(--grad);color:#050507;white-space:nowrap}
+.tag{display:inline-block;font-size:.68rem;font-weight:700;padding:1px 7px;border-radius:99px;background:var(--soft);color:var(--mute);margin-left:6px;vertical-align:1px}
+.tag.live{background:var(--home);color:#fff}
+.altre{width:100%;margin-top:10px;padding:11px;border-radius:14px;border:1px dashed var(--line);color:var(--mute)}
+/* stemmi */
+.stemma{flex:0 0 auto;width:var(--s,20px);height:var(--s,20px);display:inline-grid;place-items:center;border-radius:50%;object-fit:contain}
+img.stemma{background:rgba(255,255,255,.92);padding:calc(var(--s,20px)*.12)}
+span.stemma{color:#fff;font-family:var(--disp);font-weight:800;font-size:calc(var(--s,20px)*.36);line-height:1;background:conic-gradient(from 200deg,hsl(var(--h,350) 90% 62%),hsl(calc(var(--h,350) + 55) 90% 55%),hsl(var(--h,350) 90% 62%))}
+.team img.stemma,.team span.stemma{box-shadow:0 10px 30px -8px rgba(255,93,115,.5)}
+/* scheda partita */
+.indietro{display:inline-flex;align-items:center;gap:6px;margin-top:14px;border:1px solid var(--line);background:var(--panel);border-radius:999px;padding:6px 14px 6px 10px;font-size:.9rem}
+.indietro svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2.2}
+.hero{position:relative;margin-top:12px;padding:24px 16px 22px;border:1px solid transparent;border-radius:26px;background:linear-gradient(var(--panel),var(--panel)) padding-box,var(--grad) border-box;overflow:hidden}
+.pitch{position:absolute;inset:0;width:100%;height:100%;opacity:.09;pointer-events:none}
+.pitch *{fill:none;stroke:var(--ink);stroke-width:2}
+.comp{position:relative;text-align:center;color:var(--mute);font-size:.84rem;margin:0 0 18px}
+.teams{position:relative;display:grid;grid-template-columns:1fr auto 1fr;align-items:start;gap:8px}
+.team{display:flex;flex-direction:column;align-items:center;gap:10px;min-width:0;text-align:center}
+.team .n{font-family:var(--disp);font-weight:800;font-size:clamp(1.05rem,5vw,2.1rem);letter-spacing:-.04em;line-height:1.08;overflow-wrap:anywhere}
+.vs{color:var(--mute);font-weight:600;padding-top:22px}
+.vs.score{font-family:var(--disp);font-weight:800;font-size:clamp(1.6rem,7vw,2.6rem);padding-top:12px;white-space:nowrap;background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent}
+.meta{position:relative;text-align:center;color:var(--mute);margin:14px 0 22px;font-size:.84rem}
+.probs{position:relative;display:grid;grid-template-columns:repeat(3,1fr);text-align:center;gap:6px}
+.probs>div{font-family:var(--disp);font-weight:800;font-size:clamp(2rem,10vw,4rem);line-height:1;letter-spacing:-.05em}
+.probs>div:nth-child(1){color:var(--home)}.probs>div:nth-child(2){color:var(--draw)}.probs>div:nth-child(3){color:var(--away)}
+.probs>div sup{font-size:.45em;vertical-align:.8em}
+.probs small{display:block;font-family:var(--sans);font-weight:600;font-size:.78rem;letter-spacing:0;color:var(--mute);margin-top:8px;overflow-wrap:anywhere}
+.bar{position:relative;display:flex;height:14px;border-radius:99px;overflow:hidden;margin-top:20px;gap:3px}
+.bar i{display:block;transition:flex-basis .9s cubic-bezier(.2,.8,.2,1)}
+.bar i:nth-child(1){background:var(--home)}.bar i:nth-child(2){background:var(--draw)}.bar i:nth-child(3){background:var(--away)}
+.mercato{position:relative;text-align:center;color:var(--mute);font-size:.8rem;margin:12px 0 0}
+.azioni{position:relative;display:flex;justify-content:center;margin-top:14px}
+.segui{border:1px solid var(--line);border-radius:999px;padding:7px 14px;font-size:.85rem;background:var(--panel2)}
+.segui[aria-pressed="true"]{background:var(--grad);color:#050507;border-color:transparent;font-weight:600}
+.box{border:1px solid var(--line);border-radius:22px;background:var(--panel);padding:18px;margin-top:14px}
+h2{font-family:var(--disp);font-weight:500;font-size:1rem;margin:0 0 14px;display:inline-block;background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent}
+h3{font-size:.86rem;margin:0 0 4px;color:var(--mute);font-weight:600}
+.row{margin-bottom:14px}.row:last-child{margin-bottom:0}
+.lab{display:grid;grid-template-columns:1fr auto 1fr;font-weight:700}
+.lab span:nth-child(2){color:var(--mute);font-weight:400;padding:0 10px;font-size:.86rem}.lab span:last-child{text-align:right}
+.duo{display:flex;gap:4px;height:10px;margin-top:6px}
+.duo div{flex:1;background:var(--soft);border-radius:9px;display:flex}.duo div:first-child{justify-content:flex-end}
+.duo i{display:block;height:100%;width:0;border-radius:9px;transition:width .9s cubic-bezier(.2,.8,.2,1)}
+.duo div:first-child i{background:linear-gradient(90deg,var(--draw),var(--home))}
+.duo div:last-child i{background:linear-gradient(90deg,var(--away),var(--draw))}
+.wx{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:20px}
+.wx div{background:var(--soft);border-radius:14px;padding:10px 6px;text-align:center;font-family:var(--disp);font-weight:500;font-size:.85rem}
+.wx small{display:block;font-family:var(--sans);color:var(--mute);font-size:.72rem;margin-top:2px}
+ul{margin:0;padding:0;list-style:none}
+li{padding:9px 0 9px 14px;border-left:3px solid var(--away);margin-bottom:8px;background:linear-gradient(90deg,var(--soft),transparent);border-radius:0 10px 10px 0;color:var(--mute);font-size:.88rem}
+li:nth-child(3n+1){border-color:var(--home)}li:nth-child(3n+2){border-color:var(--draw)}
+.cols{display:grid;grid-template-columns:1fr 1fr;gap:24px}
+@media(max-width:640px){.cols{grid-template-columns:1fr;gap:16px}}
+.pick{display:grid;grid-template-columns:1fr auto;gap:1px 12px;padding:10px 0;border-top:1px dashed var(--line)}
+.pick b{font-weight:600}.pick .pp{font-family:var(--disp);font-weight:500;text-align:right}
+.pick small{color:var(--mute);grid-column:1/-1;font-size:.8rem}
+.dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:8px}
+.good{color:var(--ok);font-weight:600}.bad{color:var(--ko);font-weight:600}
+.help{color:var(--mute);font-size:.86rem;margin:0 0 6px}
+.warn{margin-top:16px;padding:14px 16px;border-radius:16px;border:1px solid transparent;background:linear-gradient(var(--panel),var(--panel)) padding-box,var(--grad) border-box;font-size:.86rem;color:var(--mute)}
+.warn b{color:var(--ink)}
+.tickets{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:16px;margin-top:16px}
+.ticket{position:relative;background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:16px}
+.ticket::before,.ticket::after{content:"";position:absolute;top:52px;width:20px;height:20px;border-radius:50%;background:var(--bg);border:1px solid var(--line)}
+.ticket::before{left:-11px}.ticket::after{right:-11px}
+.ticket .hd{display:flex;justify-content:space-between;align-items:baseline;gap:8px;padding-bottom:12px;border-bottom:2px dashed var(--line)}
+.ticket .hd b{font-family:var(--disp);font-weight:500;background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent}
+.ticket .hd span{color:var(--mute);font-size:.78rem;text-align:right}
+.leg{display:grid;grid-template-columns:1fr auto;gap:1px 12px;padding:10px 0;border-bottom:1px dotted var(--line)}
+.leg b{font-weight:600}.leg small{color:var(--mute);display:block;font-size:.8rem}
+.leg .num{font-family:var(--disp);font-weight:500;text-align:right;white-space:nowrap}
+.leg .num small{font-family:var(--sans)}
+.ft{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;padding-top:12px;font-size:.86rem}
+.ft b{font-family:var(--disp);font-weight:500}
+.kpi{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
+.kpi div{background:var(--soft);border-radius:16px;padding:14px 12px}
+.kpi b{display:inline-block;font-family:var(--disp);font-weight:800;font-size:1.7rem;letter-spacing:-.03em;background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent}
+.kpi b.bad{background:none;color:var(--ko)}
+.kpi small{color:var(--mute);font-size:.8rem;line-height:1.35;display:block;margin-top:4px}
+table{width:100%;border-collapse:collapse;font-size:.86rem}
+th,td{padding:8px 6px;text-align:right;border-bottom:1px solid var(--line)}
+th:first-child,td:first-child{text-align:left;padding-left:0}
+th{color:var(--mute);font-weight:600;font-size:.76rem}
+.tabwrap{overflow-x:auto;margin-top:14px}
+.gioc td:first-child small{display:block;color:var(--mute);font-size:.74rem}
+.gioc td.num,.gioc th.num{text-align:right;white-space:nowrap}
+.gioc td b{font-family:var(--disp);font-weight:500}
+.esito{display:grid;grid-template-columns:1fr auto;gap:1px 10px;padding:10px 0;border-top:1px dotted var(--line);font-size:.9rem}
+.esito small{color:var(--mute);grid-column:1/-1;font-size:.8rem}
+.note{margin-top:30px;color:var(--mute);font-size:.78rem;text-align:center;max-width:62ch;margin-inline:auto}
+.installa{display:none;margin-top:14px;padding:12px 14px;border-radius:16px;border:1px solid transparent;background:linear-gradient(var(--panel),var(--panel)) padding-box,var(--grad) border-box;font-size:.86rem;align-items:center;gap:12px;justify-content:space-between}
+.installa.on{display:flex}
+.installa button{border:0;border-radius:10px;padding:7px 12px;background:var(--grad);color:#050507;font-weight:700;white-space:nowrap}
+input[type=number]{font:inherit;font-size:16px;width:80px;padding:3px 8px;border-radius:10px;border:1px solid var(--line);background:var(--panel2);color:var(--ink)}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<main>
+<div class="top">
+ <div class="brand"><svg viewBox="0 0 40 40" aria-hidden="true"><defs><linearGradient id="lg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ff5d73"/><stop offset=".55" stop-color="#ffd166"/><stop offset="1" stop-color="#4cc9f0"/></linearGradient></defs><rect width="40" height="40" rx="12" fill="url(#lg)"/><rect x="20" y="10" width="16" height="8" rx="4" fill="#050507"/><circle cx="17" cy="24" r="10" fill="#050507"/><circle cx="17" cy="24" r="3.4" fill="#ffd166"/></svg><span class="gt">Fischio</span></div>
+ <div class="right"><span class="stato" id="badge">Caricamento…</span><button class="icon" id="upd" type="button" aria-label="Ricarica i dati"><svg viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-2.6-6.4"/><path d="M21 3v6h-6"/></svg></button></div>
+</div>
+<div class="installa" id="installa"><span id="installaTxt">Installa Fischio sul telefono: si apre come un'app, anche senza rete.</span><button type="button" id="installaBtn">Installa</button></div>
+
+<section id="vPartite">
+ <div id="elenco">
+  <label class="cerca"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="q" type="search" placeholder="Cerca una squadra" autocomplete="off" aria-label="Cerca una squadra"></label>
+  <div class="scroll" id="giorni" role="group" aria-label="Giorno"></div>
+  <div class="scroll" id="chips" role="group" aria-label="Campionati"></div>
+  <div id="lista"></div>
+ </div>
+ <div id="scheda" hidden></div>
+</section>
+
+<section id="vSchedine" hidden>
+ <div class="warn"><b>Leggi prima di giocare.</b> Le percentuali sono stime di un modello statistico che non sa nulla di infortuni e formazioni: nessuna schedina è sicura. La <b>quota minima</b> è la quota sotto cui, secondo il modello, giocare quella selezione non conviene. Gioca solo cifre che puoi permetterti di perdere. Vedi la sezione <b>Affidabilità</b> per i risultati reali del modello.</div>
+ <div class="sub" id="sub" role="group" aria-label="Tipo di schedina"></div>
+ <div id="schedView"></div>
+</section>
+
+<section id="vAff" hidden></section>
+
+<p class="note" id="foot">Le percentuali sono stime del modello statistico, non garanzie di risultato. Il gioco d'azzardo può causare dipendenza: gioca responsabilmente (Telefono Verde 800 558822).</p>
+</main>
+
+<div class="dock"><nav aria-label="Sezioni">
+ <button type="button" data-v="partite"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m12 7 4 3-1.5 4.5h-5L8 10z"/></svg>Partite</button>
+ <button type="button" data-v="schedine"><svg viewBox="0 0 24 24"><path d="M4 7a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v2a2 2 0 0 0 0 4v2a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-2a2 2 0 0 0 0-4z"/><path d="M14 5v12" stroke-dasharray="2 2"/></svg>Schedine</button>
+ <button type="button" data-v="aff"><svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>Affidabilità</button>
+</nav></div>
+
+<script>
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const pc=p=>Math.round(p*100)+"%";
+const q2=x=>Number(x).toFixed(2).replace(".",",");
+const n1=x=>Number(x).toFixed(1).replace(".",",");
+const LEV={"Sicura":"var(--ok)","Equilibrata":"var(--brass)","Ambiziosa":"var(--ko)"};
+const SUBS=[["scalata","Scalata"],["multiple","Multiple"],["mycombo","MyCombo"],["stat","Corner e cartellini"],["tiri","Tiri e gol"],["giocatori","Giocatori"]];
+const PAGINA=60;
+const store={get(k,d){try{const v=localStorage.getItem(k);return v===null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+let D=null,ST=null,BT=null,vista=store.get("vista","partite"),sub="scalata",puntata=10,mostrate=PAGINA;
+let lega=store.get("lega","ALL"),giorno="TUTTI",cerca="",preferiti=new Set(store.get("preferiti",[])),aperta=null;
+
+const sigla=n=>{const p=n.replace(/[^A-Za-zÀ-ÿ ]/g,"").split(/\s+/).filter(w=>w.length>2);return esc(((p[0]||n)[0]+(p[1]?p[1][0]:(p[0]||n)[1]||"")).toUpperCase())};
+const tinta=n=>{let x=0;for(const c of n)x=(x*31+c.charCodeAt(0))%360;return x};
+const stemma=(n,url,s=20)=>url?`<img class="stemma" style="--s:${s}px" src="${esc(url)}" alt="" loading="lazy" onerror="this.outerHTML='<span class=&quot;stemma&quot; style=&quot;--s:${s}px;--h:${tinta(n)}&quot;>${sigla(n)}</span>'">`:`<span class="stemma" style="--s:${s}px;--h:${tinta(n)}" aria-hidden="true">${sigla(n)}</span>`;
+const count=(el,to)=>{if(!el)return;if(matchMedia("(prefers-reduced-motion:reduce)").matches){el.textContent=to;return}
+ const t0=performance.now();const st=()=>{const k=Math.min(1,(performance.now()-t0)/700);el.textContent=Math.round(to*(1-Math.pow(1-k,3)));if(k<1)requestAnimationFrame(st)};st()};
+const statoTag=m=>m.stato==="in_corso"?'<span class="tag live">In corso</span>':m.stato==="finita"?'<span class="tag">Finale</span>':"";
+const dataDi=m=>m.ts.slice(0,10);
+const ora=m=>m.ts.slice(11,16);
+const etichettaGiorno=iso=>{const oggi=new Date();const d=new Date(iso+"T12:00:00");const diff=Math.round((d-new Date(oggi.toDateString()+" 12:00"))/864e5);
+ if(diff===0)return "Oggi";if(diff===1)return "Domani";if(diff===-1)return "Ieri";
+ return d.toLocaleDateString("it-IT",{weekday:"long",day:"numeric",month:"long"})};
+const norm=s=>s.normalize("NFD").replace(/[̀-ͯ]/g,"").toLowerCase();
+
+/* ---------------- elenco partite ---------------- */
+function filtrate(ignoraLega){
+ const P=(D&&D.partite)||[];const t=norm(cerca.trim());
+ return P.filter(m=>(giorno==="TUTTI"||dataDi(m)===giorno)
+  &&(ignoraLega||lega==="ALL"||(lega==="PREF"?preferiti.has(m.lega):lega==="CUP"?COPPE.has(m.lega):m.lega===lega))
+  &&(!t||norm(m.h+" "+m.a+" "+m.lega_nome).includes(t)));
+}
+function renderGiorni(){
+ const P=(D&&D.partite)||[];const g=[...new Set(P.map(dataDi))].sort();
+ if(giorno!=="TUTTI"&&!g.includes(giorno))giorno="TUTTI";
+ $("giorni").innerHTML=[["TUTTI","Tutti i giorni"],...g.map(x=>[x,etichettaGiorno(x)])].map(([k,n])=>`<button type="button" class="chip" data-g="${k}" aria-pressed="${giorno===k}">${esc(n.charAt(0).toUpperCase()+n.slice(1))}</button>`).join("");
+}
+let COPPE=new Set();
+function renderChips(){
+ const V=filtrate(true);const L=(D&&D.campionati)||[];COPPE=new Set(L.filter(c=>c.coppa).map(c=>c.codice));
+ const n=c=>V.filter(m=>m.lega===c).length;
+ const conPartite=L.filter(c=>n(c.codice)>0);
+ const nCup=V.filter(m=>COPPE.has(m.lega)).length;
+ if(lega!=="ALL"&&lega!=="PREF"&&!(lega==="CUP"&&nCup)&&!conPartite.some(c=>c.codice===lega))lega="ALL";
+ const mk=(cod,nome,k)=>`<button type="button" class="chip" data-l="${cod}" aria-pressed="${lega===cod}">${esc(nome)}<small>${k}</small></button>`;
+ const nPref=V.filter(m=>preferiti.has(m.lega)).length;
+ $("chips").innerHTML=mk("ALL","Tutti",V.length)+(preferiti.size?mk("PREF","★ Preferiti",nPref):"")+(nCup?mk("CUP","🏆 Coppe",nCup):"")+conPartite.map(c=>mk(c.codice,(preferiti.has(c.codice)?"★ ":"")+c.nome,n(c.codice))).join("");
+}
+function rigaPartita(m){
+ const [a,x,b]=m.p;const mx=Math.max(a,x,b);
+ const fin=m.risultato&&m.stato!=="programmata";
+ const pr=fin?`<span class="ris">${m.risultato[0]}–${m.risultato[1]}</span>`
+  :`<div class="pr" aria-label="1 ${a}%, X ${x}%, 2 ${b}%">${[a,x,b].map((v,i)=>`<span class="${v===mx?"mx e"+i:""}">${v}<small>${"1X2"[i]}</small></span>`).join("")}</div>`;
+ return `<button type="button" class="riga" data-id="${m.id}"><div class="ora">${ora(m)}</div><div class="sq"><b>${stemma(m.h,m.sh,18)}<span>${esc(m.h)}</span></b><b>${stemma(m.a,m.sa,18)}<span>${esc(m.a)}</span></b><small>${esc(m.lega_nome)}${statoTag(m)}</small></div>${pr}</button>`;
+}
+function renderLista(){
+ const V=filtrate(false);
+ if(!D||!D.partite){ $("lista").innerHTML=`<div class="box">Sto caricando i pronostici…</div>`;return}
+ if(!V.length){$("lista").innerHTML=`<div class="box"><p class="help">${D.partite.length?"Nessuna partita con questi filtri.":"Nessuna partita nei prossimi giorni: i dati si aggiornano da soli ogni 3 ore."}</p></div>`;return}
+ let h="",ultimo=null;
+ for(const m of V.slice(0,mostrate)){const g=dataDi(m);if(g!==ultimo){if(ultimo)h+="</div>";h+=`<h2 class="giorno">${esc(etichettaGiorno(g))}</h2><div class="lista">`;ultimo=g}h+=rigaPartita(m)}
+ h+="</div>";
+ if(V.length>mostrate)h+=`<button type="button" class="altre" id="altre">Mostra altre ${V.length-mostrate} partite</button>`;
+ $("lista").innerHTML=h;
+}
+function renderElenco(){renderGiorni();renderChips();renderLista()}
+
+/* ---------------- scheda partita ---------------- */
+function pick(v){
+ let ex=`quota minima ${q2(v.qmin)}`;
+ if(v.q)ex+=`, quota media bookmaker ${q2(v.q)}`;
+ return `<div class="pick"><b>${esc(v.m)}</b><span class="pp">${pc(v.p)}</span><small>${ex}</small></div>`;
+}
+function comboRow(c){return `<div class="pick"><b><span class="dot" style="background:${LEV[c.livello]||"var(--mute)"}"></span>${esc(c.livello)}: ${c.legs.map(esc).join(" + ")}</b><span class="pp">${pc(c.p)}</span><small>quota minima ${q2(c.qmin)}</small></div>`}
+function apri(id,storia=true){
+ const m=((D&&D.partite)||[]).find(x=>x.id===id);if(!m)return;
+ aperta=id;if(storia)history.pushState({p:id},"");
+ $("elenco").hidden=true;$("scheda").hidden=false;window.scrollTo(0,0);
+ const [a,x,b]=m.p;const fin=m.risultato&&m.stato!=="programmata";const segui=preferiti.has(m.lega);
+ let h=`<button type="button" class="indietro" id="indietro"><svg viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></svg>Tutte le partite</button>
+ <section class="hero"><svg class="pitch" viewBox="0 0 400 200" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><line x1="200" y1="0" x2="200" y2="200"/><circle cx="200" cy="100" r="46"/><rect x="0" y="52" width="48" height="96"/><rect x="352" y="52" width="48" height="96"/></svg>
+ <p class="comp">${esc(m.lega_nome)}, ${esc(m.when)} ${statoTag(m)}</p>
+ <div class="teams"><div class="team">${stemma(m.h,m.sh,64)}<span class="n">${esc(m.h)}</span></div><div class="vs${fin?" score":""}">${fin?m.risultato[0]+"–"+m.risultato[1]:"contro"}</div><div class="team">${stemma(m.a,m.sa,64)}<span class="n">${esc(m.a)}</span></div></div>
+ <p class="meta">${esc(m.ref)}</p>
+ <div class="probs">${[["p1","Vince "+m.h],["px","Pareggio"],["p2","Vince "+m.a]].map(([id,t],i)=>`<div><span id="${id}">0</span><sup>%</sup><small>${esc(t)}</small></div>`).join("")}</div>
+ <div class="bar" id="bar" role="img" aria-label="Casa ${a}%, pareggio ${x}%, trasferta ${b}%"><i style="flex-basis:0"></i><i style="flex-basis:0"></i><i style="flex-basis:0"></i></div>
+ ${m.q_mercato?`<p class="mercato">Per i bookmaker ${m.q_mercato[0]}%, ${m.q_mercato[1]}% e ${m.q_mercato[2]}%${m.quote&&m.quote["1"]?`, con quote medie ${q2(m.quote["1"])}, ${q2(m.quote["X"])} e ${q2(m.quote["2"])}`:""}</p>`:""}
+ <div class="azioni"><button type="button" class="segui" id="segui" aria-pressed="${segui}">${segui?"★ Segui già "+esc(m.lega_nome):"☆ Segui "+esc(m.lega_nome)}</button></div></section>`;
+ h+=`<div class="grid"><section class="box"><h2>Statistiche attese</h2>${m.s.map(([n,u,v])=>`<div class="row"><div class="lab"><span>${n1(u)}</span><span>${esc(n)}</span><span>${n1(v)}</span></div><div class="duo"><div><i data-w="${u/(u+v)*100}"></i></div><div><i data-w="${v/(u+v)*100}"></i></div></div></div>`).join("")}</section>
+ <aside class="box"><h2>Meteo allo stadio</h2>${m.wx&&m.wx.Temperatura?`<div class="wx">${Object.entries(m.wx).map(([k,v])=>`<div>${esc(v)}<small>${esc(k)}</small></div>`).join("")}</div>`:`<p class="help" style="margin-bottom:20px">Previsioni non ancora disponibili per questo stadio.</p>`}<h2>Cosa pesa nel modello</h2><ul>${m.f.map(t=>`<li>${esc(t)}</li>`).join("")}</ul></aside></div>`;
+ if(m.consigli){const c=m.consigli;
+  h+=`<section class="box"><h2>Cosa giocare</h2><p class="help">Quota minima: sotto questa quota il modello non vede convenienza.</p><div class="cols"><div><h3>Singole più solide</h3>${c.singole&&c.singole.length?c.singole.map(pick).join(""):"<p class='help'>Nessuna selezione abbastanza chiara.</p>"}</div><div><h3>MyCombo (stessa partita)</h3>${c.mycombo&&c.mycombo.length?c.mycombo.map(comboRow).join(""):"<p class='help'>Nessuna combinazione adatta.</p>"}</div></div>`;
+  const ms=c.mercati_speciali;
+  if(ms&&(ms.tiri_porta.length||ms.ammonizioni_extra.length)){
+   const blocco=l=>l.map(v=>`<div class="pick"><b>${esc(v.m)}</b><span class="pp">${pc(v.p)}</span><small>quota minima ${q2(v.qmin)}</small></div>`).join("")||"<p class='help'>Nessuna selezione.</p>";
+   h+=`<div class="cols" style="margin-top:14px"><div><h3>Tiri in porta</h3>${blocco(ms.tiri_porta)}</div><div><h3>Ammonizioni</h3>${blocco(ms.ammonizioni_extra)}</div></div>`;
+  }
+  const marc=c.marcatori;
+  if(marc){h+=`<div style="margin-top:14px"><h3>Gol per squadra</h3><div class="cols">${[marc.casa,marc.ospite].map(sq=>`<div class="pick"><b>${esc(sq.squadra)}</b><span class="pp">${n1(sq.gol_attesi)} gol attesi</span><small>almeno 1 gol: ${pc(sq.almeno_1)}, almeno 2 gol: ${pc(sq.almeno_2)}</small></div>`).join("")}</div></div>`}
+  h+=`</section>`;
+ }else if(m.stato==="programmata"){h+=`<section class="box"><p class="help">Consigli non disponibili per questa partita.</p></section>`}
+ else{h+=`<section class="box"><p class="help">Partita già iniziata o finita: i consigli sono disponibili solo prima del fischio d'inizio.</p></section>`}
+ if(m.giocatori)h+=sezGiocatori(m);
+ $("scheda").innerHTML=h;
+ count($("p1"),a);count($("px"),x);count($("p2"),b);
+ requestAnimationFrame(()=>requestAnimationFrame(()=>{const bar=$("bar");if(bar)[...bar.children].forEach((e,i)=>e.style.flexBasis=m.p[i]+"%");document.querySelectorAll(".duo i").forEach(e=>e.style.width=e.dataset.w+"%")}));
+}
+const RUOLI={A:"attaccante",C:"centrocampista",D:"difensore"};
+function sezGiocatori(m){
+ const G=m.giocatori;
+ const tabT=(sq,l)=>`<div><h3>${esc(sq)}</h3><div class="tabwrap"><table class="gioc"><thead><tr><th>Giocatore</th><th class="num">1+ in porta</th><th class="num">2+</th><th class="num">quota min</th></tr></thead><tbody>${l.map(g=>`<tr><td>${esc(g.n)}<small>${RUOLI[g.r]||""}, ~${g.min}' a partita, ${g.sot_tot} ${g.sot_tot===1?"tiro":"tiri"} in porta in ${g.min_tot}'</small></td><td class="num"><b>${pc(g.tip1)}</b></td><td class="num">${pc(g.tip2)}</td><td class="num">${q2(qm(g.tip1))}</td></tr>`).join("")}</tbody></table></div></div>`;
+ const tabG=(sq,l)=>`<div><h3>${esc(sq)}</h3><div class="tabwrap"><table class="gioc"><thead><tr><th>Giocatore</th><th class="num">ammonito</th><th class="num">quota min</th></tr></thead><tbody>${l.map(g=>`<tr><td>${esc(g.n)}<small>${RUOLI[g.r]||""}, ${g.gialli_tot} ${g.gialli_tot===1?"giallo":"gialli"} in ${g.min_tot}'</small></td><td class="num"><b>${pc(g.amm)}</b></td><td class="num">${q2(qm(g.amm))}</td></tr>`).join("")}</tbody></table></div></div>`;
+ return `<section class="box"><h2>Giocatori</h2><p class="help">Dati reali partita per partita (ultime 10 gare della squadra), con percentuali corrette sui risultati veri delle settimane passate. I probabili in campo e i minuti vengono dalle ultime 5 partite: le formazioni ufficiali escono un'ora prima. Se il giocatore non gioca, di solito la giocata viene annullata.</p>
+ <h3 style="margin-top:14px">Tiri in porta</h3><div class="cols">${tabT(m.h,G.casa.tiri)}${tabT(m.a,G.ospite.tiri)}</div>
+ <h3 style="margin-top:18px">Ammonizioni</h3><p class="help">Il cartellino del singolo giocatore si prevede male: dipende soprattutto da arbitro e andamento della partita. Per questo le percentuali restano basse e vicine tra loro; gioca solo se la quota è ben sopra la minima.</p><div class="cols">${tabG(m.h,G.casa.gialli)}${tabG(m.a,G.ospite.gialli)}</div></section>`;
+}
+const qm=p=>1/Math.max(p,.01)*1.08;
+function chiudi(storia=true){if(aperta===null)return;aperta=null;$("scheda").hidden=true;$("elenco").hidden=false;if(storia&&history.state&&history.state.p)history.back();renderElenco()}
+window.addEventListener("popstate",()=>{if(aperta!==null){aperta=null;$("scheda").hidden=true;$("elenco").hidden=false;renderElenco()}});
+
+/* ---------------- schedine ---------------- */
+const leg=g=>`<div class="leg"><div><b>${esc(g.sel)}</b><small>${esc(g.partita)}, ${esc(g.lega)}, ${esc(g.when)}</small></div><div class="num">${pc(g.p)}<small>minima ${q2(g.qmin)}</small></div></div>`;
+const ticket=(t,s,body,ft)=>`<article class="ticket"><div class="hd"><b>${esc(t)}</b><span>${esc(s||"")}</span></div>${body}<div class="ft">${ft}</div></article>`;
+const vuoto=t=>`<div class="box"><p class="help">${t}</p></div>`;
+function renderSched(){
+ $("sub").innerHTML=SUBS.map(([k,n])=>`<button type="button" data-s="${k}" aria-pressed="${sub===k}">${n}</button>`).join("");
+ const S=D&&D.schedine;const el=$("schedView");
+ if(!S){el.innerHTML=vuoto("Le schedine non sono ancora disponibili: servono i pronostici aggiornati.");return}
+ let h="";
+ if(sub==="scalata"){
+  const s=S.scalata;
+  h=`<p class="help" style="margin-top:16px">Scalata: giochi un passo alla volta e reinvesti tutto l'incasso nel passo dopo. Se un passo salta, finisce lì. Non rende più convenienti le singole giocate: concentra solo il rischio.</p>`;
+  if(!s)h+=vuoto("Non ci sono abbastanza partite adatte nei prossimi giorni (ne servono almeno tre con una selezione tra il 68% e l'85%).");
+  else{let cassa=puntata,righe="";
+   s.passi.forEach((g,i)=>{cassa*=g.qmin;righe+=`<div class="leg"><div><b>Passo ${i+1}: ${esc(g.sel)}</b><small>${esc(g.partita)}, ${esc(g.lega)}, ${esc(g.when)}</small></div><div class="num">${pc(g.p)}<small>minima ${q2(g.qmin)}</small></div></div>`});
+   h+=`<div class="tickets">${ticket("Scalata a "+s.passi.length+" passi","in ordine di orario",righe,`<span>Puntata iniziale <input type="number" id="stake" min="1" step="1" value="${puntata}" aria-label="Puntata iniziale in euro"> €</span><span>Arrivi in fondo: <b>${pc(s.p_tot)}</b></span><span>Incasso alle quote minime: <b>${cassa.toFixed(2).replace(".",",")} €</b></span>`)}</div>`}
+ }
+ if(sub==="multiple"){
+  h=`<p class="help" style="margin-top:16px">Una selezione per partita, tutte da indovinare. La probabilità totale è il prodotto delle singole.</p>`;
+  h+=S.multiple&&S.multiple.length?`<div class="tickets">${S.multiple.map(m=>ticket("Multipla "+m.nome.toLowerCase(),m.descr,m.legs.map(leg).join(""),`<span>Probabilità: <b>${pc(m.p_tot)}</b></span><span>Quota equa ${q2(m.q_fair)}</span><span>Gioca da <b>${q2(m.qmin_tot)}</b> in su</span>`)).join("")}</div>`:vuoto("Non ci sono abbastanza partite adatte nei prossimi giorni.");
+ }
+ if(sub==="mycombo"){
+  h=`<p class="help" style="margin-top:16px">Combinazioni di più esiti nella stessa partita, con la probabilità congiunta calcolata correttamente (gli esiti non sono indipendenti). Confronta la quota del bookmaker con la quota minima.</p>`;
+  h+=S.mycombo&&S.mycombo.length?`<div class="tickets">${S.mycombo.map(r=>ticket(r.partita,r.lega+", "+r.when,r.legs.map(x=>`<div class="leg"><div><b>${esc(x)}</b></div></div>`).join(""),`<span>Probabilità: <b>${pc(r.p)}</b></span><span>Gioca da <b>${q2(r.qmin)}</b> in su</span>`)).join("")}</div>`:vuoto("Nessuna combinazione adatta nei prossimi giorni.");
+ }
+ if(sub==="stat"){
+  h=`<p class="help" style="margin-top:16px">Stime su corner e ammonizioni totali (solo per i campionati che hanno queste statistiche). Sono più incerte dei gol.</p>`;
+  h+=S.statistiche&&S.statistiche.length?`<div class="tickets">${ticket("Corner e cartellini","selezioni più probabili",S.statistiche.map(leg).join(""),"<span>Una selezione per partita</span>")}</div>`:vuoto("Nessuna selezione adatta nei prossimi giorni.");
+ }
+ if(sub==="tiri"){
+  h=`<p class="help" style="margin-top:16px">Tiri in porta e gol per squadra, partita per partita. Usa le selezioni in Bet Builder o MyCombo.</p>`;
+  const L=((D&&D.partite)||[]).filter(m=>m.stato==="programmata"&&m.consigli&&m.consigli.mercati_speciali&&(m.consigli.mercati_speciali.tiri_porta.length||m.consigli.mercati_speciali.ammonizioni_extra.length)).slice(0,30);
+  if(!L.length)h+=vuoto("Nessun dato disponibile.");
+  else h+=`<div class="tickets">${L.map(m=>{const ms=m.consigli.mercati_speciali,marc=m.consigli.marcatori;
+   const r=l=>l.map(v=>`<div class="leg"><div><b>${esc(v.m)}</b></div><div class="num">${pc(v.p)}<small>min ${q2(v.qmin)}</small></div></div>`).join("");
+   const rm=marc?[marc.casa,marc.ospite].map(s=>`<div class="leg"><div><b>${esc(s.squadra)}: ${n1(s.gol_attesi)} gol attesi</b><small>almeno 1 gol ${pc(s.almeno_1)}, almeno 2 gol ${pc(s.almeno_2)}</small></div></div>`).join(""):"";
+   return ticket(`${m.h} – ${m.a}`,`${m.lega_nome}, ${m.when}`,r(ms.tiri_porta)+r(ms.ammonizioni_extra)+rm,"<span>Confronta la quota minima con quella del tuo bookmaker</span>")}).join("")}</div>`;
+ }
+ if(sub==="giocatori"){
+  const GG=S.giocatori;
+  h=`<p class="help" style="margin-top:16px">I giocatori più probabili della settimana, dai dati reali delle ultime partite (solo titolari fissi). Tocca la partita per vedere tutti i giocatori. Se il giocatore non scende in campo, di solito la giocata viene annullata.</p>`;
+  h+=GG&&(GG.tiri.length||GG.gialli.length)?`<div class="tickets">${GG.tiri.length?ticket("Almeno 1 tiro in porta","giocatori più probabili",GG.tiri.map(leg).join(""),"<span>Confronta con la quota del tuo bookmaker</span>"):""}${GG.gialli.length?ticket("Ammonizione","giocatori più a rischio cartellino",GG.gialli.map(leg).join(""),"<span>Il cartellino dipende molto dall'arbitro: è la giocata più incerta, anche quando la percentuale è la più alta della settimana</span>"):""}</div>`:vuoto("Le statistiche dei giocatori ci sono per Serie A, Premier, Liga, Bundesliga, Ligue 1, coppe europee e coppe nazionali principali: in questi giorni non ci sono partite adatte.");
+ }
+ el.innerHTML=h;
+ const st=$("stake");if(st)st.onchange=()=>{const v=parseFloat(st.value);if(v>0){puntata=v;renderSched()}};
+}
+
+/* ---------------- affidabilità ---------------- */
+function renderAff(){
+ let h="";
+ const T=BT&&BT.totale;
+ h+=`<section class="box"><h2>Prova sul passato</h2>`;
+ if(T){
+  h+=`<p class="help">Il modello ha "previsto" ${T.partite.toLocaleString("it-IT")} partite giocate da ${new Date(BT.dal).toLocaleDateString("it-IT",{month:"long",year:"numeric"})} in poi, usando ogni volta solo i dati disponibili prima della partita.</p>
+  <div class="kpi"><div><b>${pc(T.acc_1x2)}</b><small>esito 1X2 indovinato dal modello</small></div>
+  ${T.acc_book?`<div><b>${pc(T.acc_book)}</b><small>esito indovinato seguendo la favorita dei bookmaker</small></div>`:""}
+  ${T.acc_sicure?`<div><b>${pc(T.acc_sicure)}</b><small>indovinate quando il modello dà la favorita al 60% o più (${T.sicure} partite)</small></div>`:""}
+  <div><b>${pc(T.acc_ou25)}</b><small>Over/Under 2,5 indovinato</small></div>
+  ${T.roi_valore!=null?`<div><b class="${T.roi_valore<0?"bad":""}">${T.roi_valore>0?"+":""}${Math.round(T.roi_valore*100)}%</b><small>rendimento puntando dove il modello "batte" la quota: per questo l'app non consiglia più le giocate di valore</small></div>`:""}</div>`;
+  const C=Object.entries(BT.campionati||{}).sort((a,b)=>b[1].acc_1x2-a[1].acc_1x2);
+  if(C.length)h+=`<div class="tabwrap" style="margin-top:14px"><table><thead><tr><th>Campionato</th><th>Partite</th><th>1X2</th><th>Bookmaker</th><th>Favorita ≥60%</th></tr></thead><tbody>${C.map(([k,v])=>`<tr><td>${esc(v.nome)}</td><td>${v.partite}</td><td>${pc(v.acc_1x2)}</td><td>${v.acc_book!=null?pc(v.acc_book):"–"}</td><td>${v.acc_sicure!=null?pc(v.acc_sicure):"–"}</td></tr>`).join("")}</tbody></table></div>`;
+ }else h+=`<p class="help">Backtest non ancora disponibile.</p>`;
+ h+=`</section>`;
+ const R=ST&&ST.riepilogo;
+ h+=`<section class="box"><h2>Bilancio degli ultimi 60 giorni</h2>`;
+ if(R&&R.partite){
+  h+=`<p class="help">Ogni pronostico viene salvato prima della partita e controllato a fine gara.</p><div class="kpi"><div><b>${pc(R.acc_1x2)}</b><small>esito 1X2 indovinato su ${R.partite} partite</small></div>${R.acc_consigli!=null?`<div><b>${pc(R.acc_consigli)}</b><small>consigli sui gol riusciti (${R.consigli}); attesi in media: ${pc(R.prob_media_consigli)}</small></div>`:""}</div>`;
+  const F=Object.values(ST.partite).filter(v=>v.risultato).sort((a,b)=>b.ts.localeCompare(a.ts)).slice(0,40);
+  h+=`<div style="margin-top:10px">${F.map(v=>{const pk=v.pick?`. Consiglio ${esc(v.pick.m)} <span class="${v.pick.ok?"good":"bad"}">${v.pick.ok?"✓":"✗"}</span>`:"";
+   return `<div class="esito"><b>${esc(v.h)} ${v.risultato[0]}–${v.risultato[1]} ${esc(v.a)}</b><span class="${v.ok_1x2?"good":"bad"}">${v.ok_1x2?"✓ 1X2":"✗ 1X2"}</span><small>${esc(v.lega_nome)}, ${esc(v.when)}. Previsto ${v.p.join(" / ")}${pk}</small></div>`}).join("")}</div>`;
+ }else h+=`<p class="help">Il bilancio si riempie da solo man mano che le partite pronosticate vengono giocate.</p>`;
+ h+=`</section>`;
+ const BG=D&&D.bilancio_giocatori;
+ if(BG&&BG.tiri_porta&&BG.tiri_porta.length){
+  const tab=(t,l)=>`<h3 style="margin-top:14px">${t}</h3><div class="tabwrap"><table><thead><tr><th>Probabilità data</th><th>Casi</th><th>Prevista in media</th><th>Successo davvero</th></tr></thead><tbody>${l.map(f=>`<tr><td>${Math.round(f.da*100)}–${Math.min(100,Math.round(f.a*100))}%</td><td>${f.n}</td><td>${pc(f.prevista)}</td><td>${pc(f.reale)}</td></tr>`).join("")}</tbody></table></div>`;
+  h+=`<section class="box"><h2>Giocatori: tiri in porta e ammoniti</h2><p class="help">${BG.fonte==="partite vere"?"Previsioni salvate prima delle partite e controllate dopo":"Prova sul passato: ogni partita è stata prevista usando solo le gare precedenti"} (${BG.giocatori.toLocaleString("it-IT")} casi). Se le due colonne sono vicine, le percentuali sono affidabili.</p>${tab("Almeno 1 tiro in porta",BG.tiri_porta)}${BG.ammoniti&&BG.ammoniti.length?tab("Ammonito",BG.ammoniti):""}</section>`;
+ }
+ $("vAff").innerHTML=h;
+}
+
+/* ---------------- stato e dati ---------------- */
+function setVista(v){vista=v;store.set("vista",v);$("vPartite").hidden=v!=="partite";$("vSchedine").hidden=v!=="schedine";$("vAff").hidden=v!=="aff";
+ document.querySelectorAll(".dock button").forEach(b=>b.setAttribute("aria-pressed",b.dataset.v===v));
+ if(v==="schedine")renderSched();if(v==="aff")renderAff();window.scrollTo(0,0)}
+function fa(iso){const min=Math.round((Date.now()-new Date(iso))/6e4);if(min<2)return "adesso";if(min<60)return min+" min fa";const o=Math.round(min/60);if(o<48)return o+(o===1?" ora fa":" ore fa");return Math.round(o/24)+" giorni fa"}
+function mostra(){
+ if(aperta!==null&&D&&D.partite.some(m=>m.id===aperta))apri(aperta,false);else renderElenco();
+ if(vista==="schedine")renderSched();if(vista==="aff")renderAff();
+ $("badge").textContent=D&&D.aggiornato?"Aggiornato "+fa(D.aggiornato):"In preparazione";
+ const er=D&&D.avvisi&&D.avvisi.length?" "+D.avvisi.map(esc).join(" "):"";
+ $("foot").innerHTML="Le percentuali sono stime del modello statistico, non garanzie di risultato. Il gioco d'azzardo può causare dipendenza: gioca responsabilmente (Telefono Verde 800 558822)."+er;
+}
+async function json(nome){try{const r=await fetch(nome+"?t="+Math.floor(Date.now()/6e4),{cache:"no-store"});if(!r.ok)throw 0;return await r.json()}catch(e){try{const c=await caches.match(nome,{ignoreSearch:true});return c?await c.json():null}catch(_){return null}}}
+async function carica(){
+ $("upd").classList.add("girando");
+ const [d,s,b]=await Promise.all([json("pronostici.json"),json("storico.json"),json("backtest.json")]);
+ if(d)D=d;if(s)ST=s;if(b)BT=b;
+ $("upd").classList.remove("girando");mostra();
+ const hp=location.hash.match(/^#p=(\d+)/);if(hp&&aperta===null){history.replaceState(null,"",location.pathname);apri(Number(hp[1]))}
+}
+$("giorni").onclick=e=>{const b=e.target.closest(".chip");if(!b)return;giorno=b.dataset.g;mostrate=PAGINA;renderElenco()};
+$("chips").onclick=e=>{const b=e.target.closest(".chip");if(!b)return;lega=b.dataset.l;store.set("lega",lega);mostrate=PAGINA;renderElenco();b.scrollIntoView({inline:"nearest",block:"nearest"})};
+$("q").oninput=e=>{cerca=e.target.value;mostrate=PAGINA;renderChips();renderLista()};
+$("lista").onclick=e=>{if(e.target.id==="altre"){mostrate+=PAGINA;renderLista();return}const b=e.target.closest(".riga");if(b)apri(Number(b.dataset.id))};
+$("scheda").onclick=e=>{if(e.target.closest("#indietro"))chiudi();
+ if(e.target.closest("#segui")){const m=D.partite.find(x=>x.id===aperta);if(!m)return;preferiti.has(m.lega)?preferiti.delete(m.lega):preferiti.add(m.lega);store.set("preferiti",[...preferiti]);apri(aperta,false)}};
+$("sub").onclick=e=>{const b=e.target.closest("button");if(!b)return;sub=b.dataset.s;renderSched()};
+document.querySelector(".dock nav").onclick=e=>{const b=e.target.closest("button");if(!b)return;if(b.dataset.v==="partite"&&vista==="partite")chiudi();setVista(b.dataset.v)};
+$("upd").onclick=carica;
+document.addEventListener("visibilitychange",()=>{if(!document.hidden)carica()});
+setInterval(()=>{if(!document.hidden)carica()},15*6e4);
+
+/* ---------------- app installabile ---------------- */
+let invito=null;
+window.addEventListener("beforeinstallprompt",e=>{e.preventDefault();invito=e;$("installa").classList.add("on")});
+$("installaBtn").onclick=async()=>{if(invito){invito.prompt();await invito.userChoice;invito=null}$("installa").classList.remove("on");store.set("noInstalla",true)};
+const standalone=matchMedia("(display-mode: standalone)").matches||navigator.standalone;
+if(!standalone&&/iphone|ipad/i.test(navigator.userAgent)&&!store.get("noInstalla",false)){
+ $("installaTxt").textContent="Per averla come app: tocca Condividi e poi “Aggiungi alla schermata Home”.";$("installaBtn").textContent="Ok";$("installa").classList.add("on")}
+if("serviceWorker" in navigator&&location.protocol!=="file:")navigator.serviceWorker.register("sw.js").catch(()=>{});
+
+const VISTE=["partite","schedine","aff"];
+const hv=location.hash.match(/^#v=(\w+)/);if(hv&&VISTE.includes(hv[1]))vista=hv[1];
+if(!VISTE.includes(vista))vista="partite";
+window.addEventListener("hashchange",()=>{const v=location.hash.match(/^#v=(\w+)/),p=location.hash.match(/^#p=(\d+)/);
+ if(v&&VISTE.includes(v[1]))setVista(v[1]);
+ if(p&&D){history.replaceState(null,"",location.pathname);setVista("partite");apri(Number(p[1]))}});
+setVista(vista);
+carica();
+</script>
+</body>
+</html>
