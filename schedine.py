@@ -31,6 +31,8 @@ _CAL = None
 
 def famiglia_cal(sel):
     """Gruppo di mercati con la stessa curva di correzione."""
+    if " + " in sel or sel.startswith(("Multigol Casa", "Multigol Ospite", "Angoli 1X2", "Falli 1X2")):
+        return None
     if sel in ("1", "X", "2", "1X", "X2", "12"):
         return "esito"
     if sel.startswith(("Over ", "Under ")):
@@ -96,7 +98,36 @@ def analizza(raw):
         "Gol": (i >= 1) & (j >= 1), "NoGol": (i == 0) | (j == 0),
         "Multigol 1-3": (t >= 1) & (t <= 3), "Multigol 2-4": (t >= 2) & (t <= 4),
     }
+    # mercati composti, come quelli che si giocano davvero: esito/doppia chance + Over/Under, Goal + Over,
+    # multigol di squadra
+    for e, me in (("1", i > j), ("2", i < j), ("1X", i >= j), ("X2", i <= j)):
+        for nome, mo in (("Over 1,5", t >= 2), ("Over 2,5", t >= 3), ("Under 3,5", t <= 3), ("Under 4,5", t <= 4)):
+            if e in ("1", "2") and nome == "Under 4,5":
+                continue
+            maschere[f"{e} + {nome}"] = me & mo
+    maschere["Gol + Over 2,5"] = (i >= 1) & (j >= 1) & (t >= 3)
+    maschere["NoGol + Under 2,5"] = ((i == 0) | (j == 0)) & (t <= 2)
+    maschere["Casa Over 2,5 + Ospite Under 0,5"] = (i >= 3) & (j == 0)
+    RANGE = ((0, 1), (1, 2), (1, 3), (2, 4))
+    for a, b in RANGE:
+        maschere[f"Multigol Casa {a}-{b}"] = (i >= a) & (i <= b)
+        maschere[f"Multigol Ospite {a}-{b}"] = (j >= a) & (j <= b)
+    for a, b in RANGE:
+        for c, d in RANGE + ((0, 2),):
+            maschere[f"Multigol Casa {a}-{b} + Multigol Ospite {c}-{d}"] = (i >= a) & (i <= b) & (j >= c) & (j <= d)
     p = {k: float(m[v].sum()) for k, v in maschere.items()}
+    # angoli e falli: quale squadra ne fa di più (senza pareggio)
+    for chiave, etich in (("corner", "Angoli 1X2"), ("falli", "Falli 1X2")):
+        if chiave in raw:
+            mh, ma = raw[chiave]
+            r = DISPERSIONE["Corner" if chiave == "corner" else "Falli"] / 2
+            ks = np.arange(0, 80)
+            ph = nbinom.pmf(ks, r, r / (r + mh))
+            ca = nbinom.cdf(ks - 1, r, r / (r + ma))
+            pa = nbinom.pmf(ks, r, r / (r + ma))
+            ch = nbinom.cdf(ks - 1, r, r / (r + mh))
+            p[f"{etich}: 1"] = float((ph * ca).sum())
+            p[f"{etich}: 2"] = float((pa * ch).sum())
     # Corner e Ammonizioni con distribuzione binomiale negativa
     for etichetta, chiave in (("Corner", "corner"), ("Ammonizioni", "ammonizioni"), ("Falli", "falli")):
         if chiave not in raw:

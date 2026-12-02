@@ -398,15 +398,21 @@ const vuoto=t=>`<div class="box"><p class="help">${t}</p></div>`;
 let smul=Object.assign({g:null,q:5,mix:"gi"},store.get("smul",{}));
 let sscal=Object.assign({g:null,n:4,minq:1.5,mix:"gi"},store.get("sscal",{}));
 const MARG_Q=0.93;   // quota stimata = 0,93 / probabilità (i bookmaker tengono circa il 7% a selezione)
-const AFFID={esito:1,gol_ou:1,gol:1,mg:.97,g_tiri:.93,g_amm:.8,corner:.88,falli:.85,fuori:.8,amm:.85,tiri_sq:.9};
-const NOMEFAM={esito:"esito",gol_ou:"over/under gol",gol:"gol/nogol",mg:"multigol",g_tiri:"tiri giocatore",g_amm:"ammonito",corner:"angoli",falli:"falli",fuori:"fuorigioco",amm:"ammonizioni",tiri_sq:"tiri squadra"};
+const AFFID={esito:1,gol_ou:1,gol:1,mg:.97,g_tiri:.93,g_amm:.8,corner:.88,falli:.85,fuori:.8,amm:.85,tiri_sq:.9,combo:.92,mg_sq:.9};
+const NOMEFAM={esito:"esito",gol_ou:"over/under gol",gol:"gol/nogol",mg:"multigol",g_tiri:"tiri giocatore",g_amm:"ammonito",corner:"angoli",falli:"falli",fuori:"fuorigioco",amm:"ammonizioni",tiri_sq:"tiri squadra",combo:"esito/doppia chance + gol",mg_sq:"multigol di squadra"};
 const MERCATI_ESITO=["1","X","2","1X","X2","12"];
-const famDi=k=>MERCATI_ESITO.includes(k)?"esito":/^(Over|Under) /.test(k)?"gol_ou":(k==="Gol"||k==="NoGol")?"gol":/^Multigol/.test(k)?"mg":/^Corner/.test(k)?"corner":/^Ammonizioni/.test(k)?"amm":/^TiP/.test(k)?"tiri_sq":/^Falli/.test(k)?"falli":/^Fuorigioco/.test(k)?"fuori":/^Angoli|^Calci d'angolo/.test(k)?"corner":"gol_ou";
+const famDi=k=>/^Multigol (Casa|Ospite)/.test(k)?"mg_sq":(/ \+ /.test(k)||/^Casa Over/.test(k))?"combo":MERCATI_ESITO.includes(k)?"esito":/^(Over|Under) /.test(k)?"gol_ou":(k==="Gol"||k==="NoGol")?"gol":/^Multigol/.test(k)?"mg":/^Corner/.test(k)?"corner":/^Ammonizioni/.test(k)?"amm":/^TiP/.test(k)?"tiri_sq":/^Falli/.test(k)?"falli":/^Fuorigioco/.test(k)?"fuori":/^Angoli|^Calci d'angolo/.test(k)?"corner":"gol_ou";
 const èUnder=k=>/Under|^NoGol/.test(k);
 function nomeSel(m,k){
  if(k==="1")return "1: vince "+m.h;if(k==="2")return "2: vince "+m.a;if(k==="X")return "X: pareggio";
  if(k==="1X")return "1X: "+m.h+" non perde";if(k==="X2")return "X2: "+m.a+" non perde";if(k==="12")return "12: non pareggiano";
  if(/^(Over|Under) /.test(k))return k+" gol";if(k==="Gol")return "Gol: segnano entrambe";if(k==="NoGol")return "NoGol: non segnano entrambe";
+ if(/^Multigol (Casa|Ospite)/.test(k)){const ms=k.match(/Multigol (Casa|Ospite) (\d-\d)(?: \+ Multigol (Casa|Ospite) (\d-\d))?/);
+  const sq=x=>x==="Casa"?m.h:m.a;return ms[3]?`Multigol ${sq(ms[1])} ${ms[2]} + Multigol ${sq(ms[3])} ${ms[4]}`:`Multigol ${sq(ms[1])} ${ms[2]}`}
+ if(/^Casa Over 2,5/.test(k))return `${m.h} Over 2,5 + ${m.a} Under 0,5`;
+ if(/^Angoli 1X2/.test(k))return "Angoli 1X2: "+(k.endsWith("1")?m.h+" ne batte di più":m.a+" ne batte di più");
+ if(/^Falli 1X2/.test(k))return "Falli commessi 1X2: "+(k.endsWith("1")?m.h+" ne commette di più":m.a+" ne commette di più");
+ if(/ \+ /.test(k)){const [a,b]=k.split(" + ");const e={"1":m.h,"2":m.a}[a];return (e?a+" ("+e+")":a)+" + "+b}
  if(/^Multigol/.test(k))return k+" (gol totali)";
  if(/^TiP Totali/.test(k))return k.replace("TiP Totali","Tiri in porta totali");
  if(/^TiP Casa/.test(k))return k.replace("TiP Casa","Tiri in porta "+m.h);
@@ -433,7 +439,7 @@ function poolSel(mix){
   if(m.stato!=="programmata"||new Date(m.ts).getTime()<=now||!m.consigli)continue;
   const base={id:m.id,partita:m.h+" – "+m.a,lega:m.lega_nome,when:m.when,ts:m.ts,day:dataDi(m)};
   const c=m.consigli,qb=c.quote||{};
-  const add=(k,sel,p,q,gr,fam,qq)=>{if(p<pmin||p>.9)return;out.push({...base,key:k,sel,p,qmin:q,gr,fam,under:èUnder(k),r:AFFID[fam],quota:qq>1?qq:Math.max(1.01,MARG_Q/p)})};
+  const add=(k,sel,p,q,gr,fam,qq)=>{if(p<pmin||p>.9)return;out.push({...base,key:k,sel,p,qmin:q,gr,fam,under:èUnder(k),r:AFFID[fam],quota:qq>1?qq:Math.max(1.01,(fam==="combo"||fam==="mg_sq"?.9:MARG_Q)/p)})};
   const mk=Object.assign({},c.mercati||{},mercatiExtra(m));
   if(!Object.keys(mk).length){(c.singole||[]).forEach(v=>mk[v.m]=v.p);[...((c.mercati_speciali||{}).tiri_porta||[]),...((c.mercati_speciali||{}).ammonizioni_extra||[])].forEach(v=>mk[v.m]=v.p)}
   const mm=(m.raw||{}).mercato;
@@ -456,7 +462,7 @@ function poolSel(mix){
 }
 function rng(seed){let a=seed>>>0;return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
 const hashStr=s=>{let h=2166136261;for(const c of s)h=Math.imul(h^c.charCodeAt(0),16777619);return h>>>0};
-const CAP={esito:3,gol_ou:2,gol:2,mg:2,g_tiri:3,g_amm:2,corner:2,falli:2,fuori:2,amm:1,tiri_sq:1};
+const CAP={combo:3,mg_sq:2,esito:3,gol_ou:2,gol:2,mg:2,g_tiri:3,g_amm:2,corner:2,falli:2,fuori:2,amm:1,tiri_sq:1};
 function ammesso(sel,x,cap){ // controlla caps di famiglia e di Under
  if(sel.some(l=>l.id===x.id&&l.gr===x.gr))return false;
  const nf=sel.filter(l=>l.fam===x.fam).length;if(nf>=(CAP[x.fam]||2)+cap)return false;
