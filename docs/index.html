@@ -58,7 +58,7 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--draw);outline-o
 
 .flag{width:22px;height:15px;border-radius:3px;flex:0 0 auto;box-shadow:0 0 0 1px rgba(255,255,255,.12)}
 .chip .flag{margin:0 7px -3px 0}
-details.comp{margin:0 0 22px;border:1px solid var(--line);border-radius:16px;background:var(--panel);overflow:hidden}
+details.comp{margin:0 0 22px;text-align:left;border:1px solid var(--line);border-radius:16px;background:var(--panel);overflow:hidden}
 details.comp>summary{display:flex;align-items:center;gap:10px;padding:14px 14px;cursor:pointer;list-style:none;font-family:var(--disp);font-weight:600;font-size:.98rem}
 @media(max-width:480px){details.comp .cz{display:none}}
 details.comp>summary::-webkit-details-marker{display:none}
@@ -195,7 +195,7 @@ input[type=number]{font:inherit;font-size:16px;width:80px;padding:3px 8px;border
   <div class="scroll" id="giorni" role="group" aria-label="Giorno"></div>
   <div class="scroll" id="chips" role="group" aria-label="Nazione"></div>
   <div class="scroll" id="chips2" role="group" aria-label="Competizione"></div>
-  <div id="lista"></div>
+  <div id="lista" style="margin-top:26px"></div>
  </div>
  <div id="scheda" hidden></div>
 </section>
@@ -259,7 +259,7 @@ function renderGiorni(){
  $("giorni").innerHTML=[["TUTTI","Tutti i giorni"],...g.map(x=>[x,etichettaGiorno(x)])].map(([k,n])=>`<button type="button" class="chip" data-g="${k}" aria-pressed="${giorno===k}">${esc(n.charAt(0).toUpperCase()+n.slice(1))}</button>`).join("");
 }
 const ORDINE_ZONE=["Italia","Inghilterra","Spagna","Francia","Germania","Europa","Portogallo","Olanda","Scozia"];
-const ORDINE_COMP=["SA","PL","PD","FL1","BL1","CL","EL","ECL","CI","I2","FAC","EFL","CDR","SCE","DFB","CDF","SCI","PPL","DED","ELC"];
+const ORDINE_COMP=["CL","EL","ECL","SA","PL","PD","FL1","BL1","CI","I2","FAC","EFL","CDR","SCE","DFB","CDF","SCI","PPL","DED","ELC"];
 const PRINCIPALI=["SA","PL","PD","FL1","BL1"];
 const rk=(arr,x)=>{const i=arr.indexOf(x);return i<0?999:i};
 const F=(bg,body)=>`<svg class="flag" viewBox="0 0 24 16" aria-hidden="true"><rect width="24" height="16" fill="${bg}"/>${body}</svg>`;
@@ -305,7 +305,7 @@ function renderLista(){
  if(!D||!D.partite){ $("lista").innerHTML=`<div class="box">Sto caricando i pronostici…</div>`;return}
  const V=filtrate(false,true);const L=(D.campionati||[]);const cercando=!!cerca.trim();
  const per={};for(const m of V)(per[m.lega]=per[m.lega]||[]).push(m);
- const vis=L.filter(c=>per[c.codice]||(!cercando&&PRINCIPALI.includes(c.codice)&&(zona==="ALL"||zona===c.zona)))
+ const vis=L.filter(c=>per[c.codice])
   .sort((x,y)=>rk(ORDINE_COMP,x.codice)-rk(ORDINE_COMP,y.codice)||rk(ORDINE_ZONE,x.zona)-rk(ORDINE_ZONE,y.zona)||(x.coppa?1:0)-(y.coppa?1:0)||x.nome.localeCompare(y.nome));
  if(!vis.length||(!V.length&&!D.partite.length)){$("lista").innerHTML=`<div class="box"><p class="help">${D.partite.length?"Nessuna partita con questi filtri.":"Nessuna partita nei prossimi giorni: i dati si aggiornano da soli ogni ora."}</p></div>`;return}
  let h="";
