@@ -449,6 +449,7 @@ function poolSel(mix){
    if((k==="Over 2,5"||k==="Under 2,5")&&qb["Over 2,5"]&&qb["Under 2,5"]){const o=1/qb["Over 2,5"],u=1/qb["Under 2,5"];pm=(k==="Over 2,5"?o:u)/(o+u)}
    return pm==null?p:Math.min(p,pm)};
   for(const [k,p0] of Object.entries(mk)){
+   if(/^Multigol \d-\d$/.test(k))continue;  // niente multigol sui gol totali
    if(mix==="mg"&&!["mg","mg_sq"].includes(famDi(k)))continue;
    if(!okSt&&STATFAM.includes(famDi(k)))continue;
    const p=ancora(k,p0);

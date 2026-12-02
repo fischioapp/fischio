@@ -17,7 +17,7 @@ DISPERSIONE = {"Corner": 30, "Ammonizioni": 20, "Falli": 40}  # stima iniziale, 
 FAM = {"1": "esito", "X": "esito", "2": "esito", "1X": "esito", "X2": "esito", "12": "esito",
        "Over 1,5": "over", "Over 2,5": "over", "Over 3,5": "over",
        "Under 1,5": "under", "Under 2,5": "under", "Under 3,5": "under", "Under 4,5": "under",
-       "Gol": "gol", "NoGol": "gol", "Multigol 1-3": "mg", "Multigol 2-4": "mg"}
+       "Gol": "gol", "NoGol": "gol"}
 LIVELLI = [("Sicura", 0.58, 0.75), ("Equilibrata", 0.38, 0.55), ("Ambiziosa", 0.18, 0.32)]
 PRESET_MULTIPLE = [
     ("Sicura", 3, 0.75, 0.90, "Tre selezioni molto probabili, quota bassa"),
@@ -96,7 +96,6 @@ def analizza(raw):
         "Over 1,5": t >= 2, "Over 2,5": t >= 3, "Over 3,5": t >= 4,
         "Under 1,5": t <= 1, "Under 2,5": t <= 2, "Under 3,5": t <= 3, "Under 4,5": t <= 4,
         "Gol": (i >= 1) & (j >= 1), "NoGol": (i == 0) | (j == 0),
-        "Multigol 1-3": (t >= 1) & (t <= 3), "Multigol 2-4": (t >= 2) & (t <= 4),
     }
     base_maschere = dict(maschere)
     # mercati composti, come quelli che si giocano davvero: esito/doppia chance + Over/Under, Goal + Over,
