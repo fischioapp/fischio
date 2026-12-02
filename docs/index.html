@@ -74,6 +74,12 @@ details.acc .help{margin-top:0}
 details.comp>.lista{padding:0 10px 12px}
 .giorno2{font-size:.82rem;color:var(--mute);margin:12px 4px 6px;font-weight:500}
 .vuota{padding:4px 6px 8px}
+
+.ctls{display:flex;flex-direction:column;gap:2px;margin:6px 0 4px}
+.ctl{display:flex;flex-direction:column;gap:0}
+.ctl>span{font-size:.8rem;color:var(--mute);margin-top:10px}
+.ctl .scroll{padding-top:6px}
+.ctl input[type=number]{width:120px;margin-top:6px;padding:8px 12px;border-radius:12px;border:1px solid var(--line);background:var(--panel);color:inherit;font:inherit}
 .giorno::first-letter{text-transform:uppercase}
 .lista{display:flex;flex-direction:column;gap:8px}
 .riga{display:grid;grid-template-columns:46px 1fr auto;align-items:center;gap:10px;width:100%;text-align:left;border:1px solid var(--line);background:var(--panel);border-radius:16px;padding:12px}
@@ -388,23 +394,95 @@ window.addEventListener("popstate",()=>{if(aperta!==null){aperta=null;$("scheda"
 const leg=g=>`<div class="leg"><div><b>${esc(g.sel)}</b><small>${esc(g.partita)}, ${esc(g.lega)}, ${esc(g.when)}</small></div><div class="num">${pc(g.p)}<small>minima ${q2(g.qmin)}</small></div></div>`;
 const ticket=(t,s,body,ft)=>`<article class="ticket"><div class="hd"><b>${esc(t)}</b><span>${esc(s||"")}</span></div>${body}<div class="ft">${ft}</div></article>`;
 const vuoto=t=>`<div class="box"><p class="help">${t}</p></div>`;
+/* ---------------- costruttore di scalate e multiple ---------------- */
+let smul=Object.assign({g:null,q:5,mix:"gi"},store.get("smul",{}));
+let sscal=Object.assign({g:null,n:4,minq:1.5,mix:"gi"},store.get("sscal",{}));
+const MARG_Q=0.93;   // quota stimata = 0,93 / probabilità (i bookmaker tengono circa il 7% a selezione)
+function poolSel(mix){
+ const now=Date.now(),out=[];const pmin={es:.45,gi:.35,tt:.15}[mix]||.35;
+ for(const m of ((D&&D.partite)||[])){
+  if(m.stato!=="programmata"||new Date(m.ts).getTime()<=now||!m.consigli)continue;
+  const base={id:m.id,partita:m.h+" – "+m.a,lega:m.lega_nome,when:m.when,ts:m.ts,day:dataDi(m)};
+  const add=(sel,p,q,gr,qb)=>{if(p>=pmin&&p<=.97)out.push({...base,sel,p,qmin:q,gr,quota:qb||Math.max(1.01,MARG_Q/p)})};
+  const c=m.consigli,ms=c.mercati_speciali;
+  (c.singole||[]).forEach(v=>add(v.m,v.p,v.qmin,"m",v.q&&v.q>1?v.q:0));
+  if(ms)[...(ms.tiri_porta||[]),...(ms.ammonizioni_extra||[])].forEach(v=>add(v.m,v.p,v.qmin,"m"));
+  if(mix!=="es"&&m.giocatori)for(const lato of ["casa","ospite"]){const sq=lato==="casa"?m.h:m.a;
+   m.giocatori[lato].tiri.forEach(g=>{if(g.tit>=3)add(g.n+" ("+sq+"): almeno 1 tiro in porta",g.tip1,qm(g.tip1),"g")});
+   if(mix==="tt")m.giocatori[lato].gialli.forEach(g=>{if(g.tit>=3)add(g.n+" ("+sq+"): ammonito",g.amm,qm(g.amm),"g")});
+  }
+ }
+ return out;
+}
+const giorniPool=P=>[...new Set(P.map(x=>x.day))].sort().slice(0,7);
+function giornoScelto(st,P,predef){const g=giorniPool(P);if(st.g==="TUTTI")return "TUTTI";if(st.g&&g.includes(st.g))return st.g;if(predef==="TUTTI")return "TUTTI";const o=oggiIso();return g.includes(o)?o:"TUTTI"}
+function riga(lab,key,st,opts,cur){return `<div class="ctl"><span>${lab}</span><div class="scroll">${opts.map(([v,t])=>`<button type="button" class="chip" data-k="${key}" data-v="${esc(v)}" aria-pressed="${String(cur)===String(v)}">${esc(t)}</button>`).join("")}</div></div>`}
+const MIXOPT=[["es","Solo esiti e mercati"],["gi","Con tiri in porta dei giocatori"],["tt","Anche ammoniti"]];
+function costruisciMultipla(pool,Q){
+ const c=pool.filter(x=>x.quota>=1.12).sort((a,b)=>b.p-a.p).slice(0,160);
+ const top=Math.log(Q*1.15)+.001,B=.01,nb=Math.ceil(top/B)+2;
+ let best=new Array(nb).fill(null);best[0]={legs:[],lq:0,lp:0,used:new Set()};
+ for(const x of c){const lx=Math.log(x.quota),lpx=Math.log(x.p),k=x.id+x.gr;const snap=best.slice();
+  for(let b=0;b<nb;b++){const s=snap[b];if(!s||s.legs.length>=10||s.used.has(k))continue;
+   const lq=s.lq+lx;if(lq>top)continue;const j=Math.round(lq/B);if(j>=nb)continue;const lp=s.lp+lpx;
+   if(!best[j]||lp>best[j].lp)best[j]={legs:[...s.legs,x],lq,lp,used:new Set([...s.used,k])}}}
+ const ok=best.filter(s=>s&&s.legs.length>=2&&Math.exp(s.lq)>=Q*.9).sort((a,b)=>b.lp-a.lp);
+ const out=[];
+ for(const s of ok){const ids=new Set(s.legs.map(l=>l.id+l.sel));
+  if(out.every(o=>o.legs.filter(l=>ids.has(l.id+l.sel)).length/o.legs.length<.5))out.push(s);if(out.length>=3)break}
+ return out.map(s=>({legs:s.legs.sort((a,b)=>a.ts.localeCompare(b.ts)),p:Math.exp(s.lp),q:Math.exp(s.lq),qmin:s.legs.reduce((t,l)=>t*l.qmin,1)}));
+}
+function gambaQ(l){return `<div class="leg"><div><b>${esc(l.sel)}</b><small>${esc(l.partita)}, ${esc(l.lega)}, ${esc(l.when)}</small></div><div class="num">${pc(l.p)}<small>quota ~${q2(l.quota)}</small></div></div>`}
+function vistaMultiple(){
+ const P=poolSel(smul.mix);const g=giornoScelto(smul,P);const pg=g==="TUTTI"?P:P.filter(x=>x.day===g);
+ const QU=[3,5,10,20,50,100];
+ let h=`<p class="help" style="margin-top:16px">Scegli il giorno, la quota che vuoi raggiungere e che tipo di selezioni mettere. Il programma cerca la combinazione più probabile che arriva a quella quota. La quota delle selezioni è una stima (quella del bookmaker, dove l'ho, altrimenti ricavata dalla probabilità): confrontala sempre con la tua.</p>
+ <div class="ctls">${riga("Giorno","g",smul,[["TUTTI","Tutti i giorni"],...giorniPool(P).map(d=>[d,etichettaGiorno(d)])],g)}
+ ${riga("Quota totale","q",smul,QU.map(x=>[x,"x"+x]),QU.includes(Number(smul.q))?smul.q:"")}
+ <div class="ctl"><span>Oppure scrivila</span><input type="number" id="qcustom" min="1.5" max="500" step="0.5" value="${smul.q}" aria-label="Quota totale desiderata"></div>
+ ${riga("Selezioni","mix",smul,MIXOPT,smul.mix)}</div>`;
+ const R=pg.length>=2?costruisciMultipla(pg,Number(smul.q)):[];
+ if(!R.length)return h+vuoto(`Per ${g==="TUTTI"?"questi giorni":"questo giorno"} non riesco a comporre una multipla vicina a quota ${q2(Number(smul.q))} con le partite disponibili. Prova un altro giorno, una quota più bassa o più tipi di selezione.`);
+ h+=`<div class="tickets">${R.map((r,i)=>ticket(`Multipla ${i+1}: quota ~${q2(r.q)}`,`${r.legs.length} selezioni`,r.legs.map(gambaQ).join(""),`<span>Probabilità: <b>${pc(r.p)}</b></span><span>Gioca solo se la quota totale è almeno <b>${q2(r.qmin)}</b></span><span>Puntata <input type="number" class="stake" min="1" step="1" value="${puntata}" aria-label="Puntata in euro"> € vince ~<b>${(puntata*r.q).toFixed(2).replace(".",",")} €</b></span>`)).join("")}</div>
+ <p class="help" style="margin-top:12px">Le probabilità si moltiplicano: una multipla con quota alta è una giocata rischiosa, anche se composta da selezioni singolarmente solide. Il cartellino e i tiri dei giocatori valgono solo se il giocatore scende in campo.</p>`;
+ return h;
+}
+function costruisciScalata(pool,n,minq){
+ const per={};
+ for(const x of pool){if(x.quota<minq)continue;const k=x.id;if(!per[k]||x.p>per[k].p)per[k]=x}
+ const c=Object.values(per).sort((a,b)=>a.ts.localeCompare(b.ts));
+ if(c.length<n)return null;
+ const t=c.map(x=>new Date(x.ts).getTime()),GAP=2.75*3600e3;
+ const dp=Array.from({length:n+1},()=>new Array(c.length).fill(null));
+ c.forEach((x,i)=>{dp[1][i]={lp:Math.log(x.p),prev:-1}});
+ for(let j=2;j<=n;j++)for(let i=0;i<c.length;i++)for(let k=0;k<i;k++){
+  if(!dp[j-1][k]||t[i]-t[k]<GAP)continue;const lp=dp[j-1][k].lp+Math.log(c[i].p);
+  if(!dp[j][i]||lp>dp[j][i].lp)dp[j][i]={lp,prev:k}}
+ let bi=-1;for(let i=0;i<c.length;i++)if(dp[n][i]&&(bi<0||dp[n][i].lp>dp[n][bi].lp))bi=i;
+ if(bi<0)return null;
+ const legs=[];let i=bi;for(let j=n;j>=1;j--){legs.unshift(c[i]);i=dp[j][i].prev}
+ return {legs,p:Math.exp(dp[n][bi].lp)};
+}
+function vistaScalata(){
+ const P=poolSel(sscal.mix);const g=giornoScelto(sscal,P,"TUTTI");const pg=g==="TUTTI"?P:P.filter(x=>x.day===g);
+ let h=`<p class="help" style="margin-top:16px">Scalata: giochi un passo alla volta e reinvesti tutto l'incasso nel passo dopo; se un passo salta, finisce lì. Ogni passo ha una quota di almeno quella scelta e i passi sono su partite diverse, distanziate di quasi 3 ore perché il risultato del passo prima sia già noto. Più la quota minima è alta, meno è probabile ogni passo (quota 1,50 vuol dire al massimo il 62% circa).</p>
+ <div class="ctls">${riga("Giorno","sg",sscal,[["TUTTI","Tutti i giorni"],...giorniPool(P).map(d=>[d,etichettaGiorno(d)])],g)}
+ ${riga("Passi","sn",sscal,[3,4,5,6,8].map(x=>[x,String(x)]),sscal.n)}
+ ${riga("Quota minima per passo","smq",sscal,[1.3,1.5,1.7,2,2.5].map(x=>[x,q2(x)]),sscal.minq)}
+ ${riga("Selezioni","smix",sscal,MIXOPT,sscal.mix)}</div>`;
+ const r=costruisciScalata(pg,Number(sscal.n),Number(sscal.minq));
+ if(!r)return h+vuoto("Con queste scelte non ci sono abbastanza partite adatte. Prova un altro giorno, meno passi, una quota minima più bassa o più tipi di selezione.");
+ let cassa=puntata,righe="";
+ r.legs.forEach((l,i)=>{cassa*=l.quota;righe+=`<div class="leg"><div><b>Passo ${i+1}: ${esc(l.sel)}</b><small>${esc(l.partita)}, ${esc(l.lega)}, ${esc(l.when)}</small></div><div class="num">${pc(l.p)}<small>quota ~${q2(l.quota)}</small></div></div>`});
+ return h+`<div class="tickets">${ticket("Scalata a "+r.legs.length+" passi","in ordine di orario",righe,`<span>Puntata iniziale <input type="number" class="stake" min="1" step="1" value="${puntata}" aria-label="Puntata iniziale in euro"> €</span><span>Arrivi in fondo: <b>${pc(r.p)}</b></span><span>Incasso se vinci tutto: <b>${cassa.toFixed(2).replace(".",",")} €</b></span>`)}</div>`;
+}
 function renderSched(){
  $("sub").innerHTML=SUBS.map(([k,n])=>`<button type="button" data-s="${k}" aria-pressed="${sub===k}">${n}</button>`).join("");
  const S=D&&D.schedine;const el=$("schedView");
  if(!S){el.innerHTML=vuoto("Le schedine non sono ancora disponibili: servono i pronostici aggiornati.");return}
  let h="";
- if(sub==="scalata"){
-  const s=S.scalata;
-  h=`<p class="help" style="margin-top:16px">Scalata: giochi un passo alla volta e reinvesti tutto l'incasso nel passo dopo. Se un passo salta, finisce lì. Non rende più convenienti le singole giocate: concentra solo il rischio.</p>`;
-  if(!s)h+=vuoto("Non ci sono abbastanza partite adatte nei prossimi giorni (ne servono almeno tre con una selezione tra il 68% e l'85%).");
-  else{let cassa=puntata,righe="";
-   s.passi.forEach((g,i)=>{cassa*=g.qmin;righe+=`<div class="leg"><div><b>Passo ${i+1}: ${esc(g.sel)}</b><small>${esc(g.partita)}, ${esc(g.lega)}, ${esc(g.when)}</small></div><div class="num">${pc(g.p)}<small>minima ${q2(g.qmin)}</small></div></div>`});
-   h+=`<div class="tickets">${ticket("Scalata a "+s.passi.length+" passi","in ordine di orario",righe,`<span>Puntata iniziale <input type="number" id="stake" min="1" step="1" value="${puntata}" aria-label="Puntata iniziale in euro"> €</span><span>Arrivi in fondo: <b>${pc(s.p_tot)}</b></span><span>Incasso alle quote minime: <b>${cassa.toFixed(2).replace(".",",")} €</b></span>`)}</div>`}
- }
- if(sub==="multiple"){
-  h=`<p class="help" style="margin-top:16px">Una multipla per ogni giorno, con partite solo di quel giorno: una selezione per partita, tutte da indovinare. La probabilità totale è il prodotto delle singole.</p>`;
-  h+=S.multiple&&S.multiple.length?`<div class="tickets">${S.multiple.map(m=>ticket("Multipla di "+m.nome,m.descr,m.legs.map(leg).join(""),`<span>Probabilità: <b>${pc(m.p_tot)}</b></span><span>Quota equa ${q2(m.q_fair)}</span><span>Gioca da <b>${q2(m.qmin_tot)}</b> in su</span>`)).join("")}</div>`:vuoto("Non ci sono abbastanza partite adatte nei prossimi giorni.");
- }
+ if(sub==="scalata")h=vistaScalata();
+ if(sub==="multiple")h=vistaMultiple();
  if(sub==="mycombo"){
   h=`<p class="help" style="margin-top:16px">Combinazioni di più esiti nella stessa partita, con la probabilità congiunta calcolata correttamente (gli esiti non sono indipendenti). Confronta la quota del bookmaker con la quota minima.</p>`;
   h+=S.mycombo&&S.mycombo.length?`<div class="tickets">${S.mycombo.map(r=>ticket(r.partita,r.lega+", "+r.when,r.legs.map(x=>`<div class="leg"><div><b>${esc(x)}</b></div></div>`).join(""),`<span>Probabilità: <b>${pc(r.p)}</b></span><span>Gioca da <b>${q2(r.qmin)}</b> in su</span>`)).join("")}</div>`:vuoto("Nessuna combinazione adatta nei prossimi giorni.");
@@ -428,7 +506,12 @@ function renderSched(){
   h+=GG&&(GG.tiri.length||GG.gialli.length)?`<div class="tickets">${GG.tiri.length?ticket("Almeno 1 tiro in porta","giocatori più probabili",GG.tiri.map(leg).join(""),"<span>Confronta con la quota del tuo bookmaker</span>"):""}${GG.gialli.length?ticket("Ammonizione","giocatori più a rischio cartellino",GG.gialli.map(leg).join(""),"<span>Il cartellino dipende molto dall'arbitro: è la giocata più incerta, anche quando la percentuale è la più alta della settimana</span>"):""}</div>`:vuoto("Le statistiche dei giocatori ci sono per Serie A, Premier, Liga, Bundesliga, Ligue 1, coppe europee e coppe nazionali principali: in questi giorni non ci sono partite adatte.");
  }
  el.innerHTML=h;
- const st=$("stake");if(st)st.onchange=()=>{const v=parseFloat(st.value);if(v>0){puntata=v;renderSched()}};
+ el.querySelectorAll(".stake").forEach(st=>st.onchange=()=>{const v=parseFloat(st.value);if(v>0){puntata=v;renderSched()}});
+ const qc=$("qcustom");if(qc)qc.onchange=()=>{const v=parseFloat(qc.value);if(v>=1.5){smul.q=v;store.set("smul",smul);renderSched()}};
+ el.querySelectorAll(".ctl .chip").forEach(b=>b.onclick=()=>{const k=b.dataset.k,v=b.dataset.v;
+  if(k==="g")smul.g=v;else if(k==="q")smul.q=Number(v);else if(k==="mix")smul.mix=v;
+  else if(k==="sg")sscal.g=v;else if(k==="sn")sscal.n=Number(v);else if(k==="smq")sscal.minq=Number(v);else if(k==="smix")sscal.mix=v;
+  store.set("smul",smul);store.set("sscal",sscal);renderSched()});
 }
 
 /* ---------------- affidabilità ---------------- */
