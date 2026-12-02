@@ -85,6 +85,16 @@ jobs:
 
       - name: Pubblica il sito
         id: pubblica
+        continue-on-error: true
+        uses: actions/deploy-pages@v4
+
+      # a volte GitHub non vede subito l'archivio appena caricato: secondo tentativo dopo una pausa
+      - name: Pubblica il sito (secondo tentativo)
+        if: steps.pubblica.outcome == 'failure'
+        id: pubblica2
+        run: sleep 30
+      - name: Riprova la pubblicazione
+        if: steps.pubblica.outcome == 'failure'
         uses: actions/deploy-pages@v4
 
       # GitHub sospende i lavori programmati dopo 60 giorni senza attività nel repository:

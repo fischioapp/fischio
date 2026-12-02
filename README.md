@@ -62,3 +62,4 @@ Nel backtest su oltre 4.000 partite (stagione 2025/26) il modello indovina l'esi
 "giocate di valore". Le percentuali sono stime, non certezze. Gioca responsabilmente.
 
 <!-- rebuild 1796211902 -->
+<!-- r1796219020 -->
