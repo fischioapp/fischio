@@ -98,6 +98,7 @@ def analizza(raw):
         "Gol": (i >= 1) & (j >= 1), "NoGol": (i == 0) | (j == 0),
         "Multigol 1-3": (t >= 1) & (t <= 3), "Multigol 2-4": (t >= 2) & (t <= 4),
     }
+    base_maschere = dict(maschere)
     # mercati composti, come quelli che si giocano davvero: esito/doppia chance + Over/Under, Goal + Over,
     # multigol di squadra
     for e, me in (("1", i > j), ("2", i < j), ("1X", i >= j), ("X2", i <= j)):
@@ -144,7 +145,7 @@ def analizza(raw):
     # Tiri in porta (approssimazione Poisson)
     from scipy.stats import poisson as pois
     if "tiri_porta" not in raw:
-        return {"m": m, "maschere": maschere, "p": {k: calibra(k, v) for k, v in p.items()}, "raw": raw}
+        return {"m": m, "maschere": base_maschere, "p": {k: calibra(k, v) for k, v in p.items()}, "raw": raw}
     for squadra, chiave, label in (("Casa", "tiri_porta", "TiP Casa"), ("Ospite", "tiri_porta", "TiP Ospite")):
         mu_h, mu_a = raw["tiri_porta"]
         mu = mu_h if squadra == "Casa" else mu_a
@@ -164,7 +165,7 @@ def analizza(raw):
         over = float(1 - pois.cdf(int(linea), mu_tot))
         p[f"TiP Totali Over {fmt(linea)}"] = over
         p[f"TiP Totali Under {fmt(linea)}"] = 1 - over
-    return {"m": m, "maschere": maschere, "p": {k: calibra(k, v) for k, v in p.items()}, "raw": raw}
+    return {"m": m, "maschere": base_maschere, "p": {k: calibra(k, v) for k, v in p.items()}, "raw": raw}
 
 
 def voce(sel, p, quote):
