@@ -237,7 +237,7 @@ const LEV={"Sicura":"var(--ok)","Equilibrata":"var(--brass)","Ambiziosa":"var(--
 const SUBS=[["scalata","Scalata"],["multiple","Multiple"],["mycombo","MyCombo"],["stat","Corner e cartellini"],["tiri","Tiri e gol"],["giocatori","Giocatori"]];
 const PAGINA=60;
 const store={get(k,d){try{const v=localStorage.getItem(k);return v===null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
-let D=null,ST=null,BT=null,vista=store.get("vista","partite"),sub="scalata",puntata=10,mostrate=PAGINA;
+let D=null,ST=null,BT=null,AM=null,vista=store.get("vista","partite"),sub="scalata",puntata=10,mostrate=PAGINA;
 let zona=store.get("zona","ALL"),lega="ALL",giorno=null,nascosta=0,cerca="",preferiti=new Set(store.get("preferiti",[])),aperta=null;
 
 const sigla=n=>{const p=n.replace(/[^A-Za-zÀ-ÿ ]/g,"").split(/\s+/).filter(w=>w.length>2);return esc(((p[0]||n)[0]+(p[1]?p[1][0]:(p[0]||n)[1]||"")).toUpperCase())};
@@ -604,6 +604,15 @@ function renderAff(){
   if(C.length)h+=`<div class="tabwrap" style="margin-top:14px"><table><thead><tr><th>Campionato</th><th>Partite</th><th>1X2</th><th>Bookmaker</th><th>Favorita ≥60%</th></tr></thead><tbody>${C.map(([k,v])=>`<tr><td>${esc(v.nome)}</td><td>${v.partite}</td><td>${pc(v.acc_1x2)}</td><td>${v.acc_book!=null?pc(v.acc_book):"–"}</td><td>${v.acc_sicure!=null?pc(v.acc_sicure):"–"}</td></tr>`).join("")}</tbody></table></div>`;
  }else h+=`<p class="help">Backtest non ancora disponibile.</p>`;
  h+=`</section>`;
+ if(AM&&AM.mercati){
+  const verd=a=>a>=.05?"Distingue le partite: utile":a>=.015?"Distingue poco":"Percentuale onesta, ma vale la media: non distingue una partita dall'altra";
+  const ORD=["esito","gol_ou","gol","mg","tip_squadra","tip_totali","corner","falli","amm"];
+  const L=ORD.filter(k=>AM.mercati[k]).map(k=>AM.mercati[k]);
+  const fs=(v,lo)=>{const f=(v.fasce||[]).find(x=>x.da===lo);return f?`${pc(f.previsto)} → ${pc(f.reale)}`:"–"};
+  h+=`<section class="box"><h2>Mercato per mercato</h2><p class="help">Controllo su ${L.reduce((t,v)=>t+v.casi,0).toLocaleString("it-IT")} previsioni di partite già giocate (dal ${new Date(AM.dal).toLocaleDateString("it-IT",{month:"long",year:"numeric"})}, nove campionati). Nelle colonne: probabilità data dal modello → quante volte è successo davvero. Se i due numeri sono vicini la percentuale è onesta; il giudizio dice se il modello sa anche distinguere le partite tra loro.</p>
+  <div class="tabwrap"><table><thead><tr><th>Mercato</th><th>Casi</th><th>Dà 45–60%</th><th>Dà 60–75%</th><th>Giudizio</th></tr></thead><tbody>${L.map(v=>`<tr><td>${esc(v.nome)}</td><td>${v.casi.toLocaleString("it-IT")}</td><td>${fs(v,.45)}</td><td>${fs(v,.6)}</td><td>${verd(v.abilita)}</td></tr>`).join("")}</tbody></table></div>
+  <p class="help" style="margin-top:12px">Le percentuali di gol/nogol e multigol sono state corrette con questi risultati. Sul fuorigioco non c'è uno storico per controllarle: usale con cautela.</p></section>`;
+ }
  const R=ST&&ST.riepilogo;
  h+=`<section class="box"><h2>Bilancio degli ultimi 60 giorni</h2>`;
  if(R&&R.partite){
@@ -636,8 +645,8 @@ function mostra(){
 async function json(nome){try{const r=await fetch(nome+"?t="+Math.floor(Date.now()/6e4),{cache:"no-store"});if(!r.ok)throw 0;return await r.json()}catch(e){try{const c=await caches.match(nome,{ignoreSearch:true});return c?await c.json():null}catch(_){return null}}}
 async function carica(){
  $("upd").classList.add("girando");
- const [d,s,b]=await Promise.all([json("pronostici.json"),json("storico.json"),json("backtest.json")]);
- if(d)D=d;if(s)ST=s;if(b)BT=b;
+ const [d,s,b,am]=await Promise.all([json("pronostici.json"),json("storico.json"),json("backtest.json"),json("affidabilita_mercati.json")]);
+ if(d)D=d;if(s)ST=s;if(b)BT=b;if(am)AM=am;
  $("upd").classList.remove("girando");mostra();
  const hp=location.hash.match(/^#p=(\d+)/);if(hp&&aperta===null){history.replaceState(null,"",location.pathname);apri(Number(hp[1]))}
 }

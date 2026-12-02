@@ -12,7 +12,7 @@ from scipy.stats import nbinom
 import modello_pronostici as mp
 
 MARGINE = 1.03
-DISPERSIONE = {"Corner": 30, "Ammonizioni": 20}  # stima iniziale, da verificare col backtest
+DISPERSIONE = {"Corner": 30, "Ammonizioni": 20, "Falli": 40}  # stima iniziale, da verificare col backtest
 
 FAM = {"1": "esito", "X": "esito", "2": "esito", "1X": "esito", "X2": "esito", "12": "esito",
        "Over 1,5": "over", "Over 2,5": "over", "Over 3,5": "over",
@@ -24,6 +24,48 @@ PRESET_MULTIPLE = [
     ("Equilibrata", 4, 0.60, 0.80, "Quattro selezioni solide, quota media"),
     ("Colpaccio", 5, 0.50, 0.68, "Cinque selezioni, quota alta e poche probabilità"),
 ]
+
+
+_CAL = None
+
+
+def famiglia_cal(sel):
+    """Gruppo di mercati con la stessa curva di correzione."""
+    if sel in ("1", "X", "2", "1X", "X2", "12"):
+        return "esito"
+    if sel.startswith(("Over ", "Under ")):
+        return "gol_ou"
+    if sel in ("Gol", "NoGol"):
+        return "gol"
+    if sel.startswith("Multigol"):
+        return "mg"
+    if sel.startswith("Corner"):
+        return "corner"
+    if sel.startswith("Ammonizioni"):
+        return "amm"
+    if sel.startswith("Falli"):
+        return "falli"
+    if sel.startswith("TiP Totali"):
+        return "tip_totali"
+    if sel.startswith("TiP"):
+        return "tip_squadra"
+    return None
+
+
+def calibra(sel, p):
+    """Corregge la probabilità con la curva imparata dal backtest (docs/calibrazione.json)."""
+    global _CAL
+    if _CAL is None:
+        try:
+            import json
+            from pathlib import Path
+            _CAL = json.loads((Path(__file__).parent / "docs" / "calibrazione.json").read_text(encoding="utf-8"))
+        except Exception:
+            _CAL = {}
+    c = _CAL.get(famiglia_cal(sel) or "")
+    if not c:
+        return p
+    return float(np.interp(p, c["x"], c["y"]))
 
 
 def qmin(p):
@@ -56,7 +98,7 @@ def analizza(raw):
     }
     p = {k: float(m[v].sum()) for k, v in maschere.items()}
     # Corner e Ammonizioni con distribuzione binomiale negativa
-    for etichetta, chiave in (("Corner", "corner"), ("Ammonizioni", "ammonizioni")):
+    for etichetta, chiave in (("Corner", "corner"), ("Ammonizioni", "ammonizioni"), ("Falli", "falli")):
         if chiave not in raw:
             continue
         mu = float(sum(raw[chiave]))
@@ -71,7 +113,7 @@ def analizza(raw):
     # Tiri in porta (approssimazione Poisson)
     from scipy.stats import poisson as pois
     if "tiri_porta" not in raw:
-        return {"m": m, "maschere": maschere, "p": p, "raw": raw}
+        return {"m": m, "maschere": maschere, "p": {k: calibra(k, v) for k, v in p.items()}, "raw": raw}
     for squadra, chiave, label in (("Casa", "tiri_porta", "TiP Casa"), ("Ospite", "tiri_porta", "TiP Ospite")):
         mu_h, mu_a = raw["tiri_porta"]
         mu = mu_h if squadra == "Casa" else mu_a
@@ -91,7 +133,7 @@ def analizza(raw):
         over = float(1 - pois.cdf(int(linea), mu_tot))
         p[f"TiP Totali Over {fmt(linea)}"] = over
         p[f"TiP Totali Under {fmt(linea)}"] = 1 - over
-    return {"m": m, "maschere": maschere, "p": p, "raw": raw}
+    return {"m": m, "maschere": maschere, "p": {k: calibra(k, v) for k, v in p.items()}, "raw": raw}
 
 
 def voce(sel, p, quote):

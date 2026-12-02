@@ -64,6 +64,12 @@ jobs:
             python backtest.py || echo "Backtest non riuscito, resta quello precedente"
           fi
 
+      - name: Controllo dei mercati sul passato (lunedì notte)
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ] || { [ "$(date -u +%u)" = "1" ] && [ "$(date -u +%H)" -lt 3 ]; }; then
+            python calibra_mercati.py SA PL PD BL1 FL1 PPL DED ELC B1 || echo "Controllo non riuscito, restano i valori precedenti"
+          fi
+
       - name: Salva i dati per il prossimo giro
         if: always()
         uses: actions/cache/save@v4
