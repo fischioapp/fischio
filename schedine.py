@@ -109,12 +109,15 @@ def analizza(raw):
     maschere["Gol + Over 2,5"] = (i >= 1) & (j >= 1) & (t >= 3)
     maschere["NoGol + Under 2,5"] = ((i == 0) | (j == 0)) & (t <= 2)
     maschere["Casa Over 2,5 + Ospite Under 0,5"] = (i >= 3) & (j == 0)
-    RANGE = ((0, 1), (1, 2), (1, 3), (2, 4))
-    for a, b in RANGE:
+    # solo le fasce che i bookmaker offrono davvero: da soli 1-2, 1-3, 2-4; in coppia anche 0-1 casa e 0-2 ospite
+    SOLI = ((1, 2), (1, 3), (2, 4))
+    CASA = ((0, 1),) + SOLI
+    OSPITE = ((0, 2),) + SOLI
+    for a, b in SOLI:
         maschere[f"Multigol Casa {a}-{b}"] = (i >= a) & (i <= b)
         maschere[f"Multigol Ospite {a}-{b}"] = (j >= a) & (j <= b)
-    for a, b in RANGE:
-        for c, d in RANGE + ((0, 2),):
+    for a, b in CASA:
+        for c, d in OSPITE:
             maschere[f"Multigol Casa {a}-{b} + Multigol Ospite {c}-{d}"] = (i >= a) & (i <= b) & (j >= c) & (j <= d)
     p = {k: float(m[v].sum()) for k, v in maschere.items()}
     # angoli e falli: quale squadra ne fa di più (senza pareggio)

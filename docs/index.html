@@ -449,6 +449,7 @@ function poolSel(mix){
    if((k==="Over 2,5"||k==="Under 2,5")&&qb["Over 2,5"]&&qb["Under 2,5"]){const o=1/qb["Over 2,5"],u=1/qb["Under 2,5"];pm=(k==="Over 2,5"?o:u)/(o+u)}
    return pm==null?p:Math.min(p,pm)};
   for(const [k,p0] of Object.entries(mk)){
+   if(mix==="mg"&&!["mg","mg_sq"].includes(famDi(k)))continue;
    if(!okSt&&STATFAM.includes(famDi(k)))continue;
    const p=ancora(k,p0);
    add(k,nomeSel(m,k),p,Math.round(1.03/p*100)/100,"m",famDi(k),qb[k]);
@@ -476,6 +477,7 @@ function valuta(legs,mix){
  const fam=new Set(legs.map(l=>l.fam)).size;const n=legs.length;
  if(n>=3&&fam<Math.min(3,n))return null;
  const un=legs.filter(l=>l.under).length;if(un>Math.ceil(n/3))return null;
+ if(mix==="mg")return legs.reduce((t,l)=>t+Math.log(l.p*l.r),0);
  if(n>=3&&legs.filter(l=>l.fam==="combo"||l.fam==="mg_sq").length<Math.ceil(n/3))return null;
  if(mix){const hg=legs.some(l=>l.gr==="g"),hs=legs.some(l=>STATFAM.includes(l.fam));
   if(mix==="gi"&&n>=3&&!hg)return null;if(mix==="st"&&n>=3&&!hs)return null;
@@ -485,7 +487,7 @@ function valuta(legs,mix){
 const giorniPool=P=>[...new Set(P.map(x=>x.day))].sort().slice(0,7);
 function giornoScelto(st,P,predef){const g=giorniPool(P);if(st.g==="TUTTI")return "TUTTI";if(st.g&&g.includes(st.g))return st.g;if(predef==="TUTTI")return "TUTTI";const o=oggiIso();return g.includes(o)?o:"TUTTI"}
 function riga(lab,key,st,opts,cur){return `<div class="ctl"><span>${lab}</span><div class="scroll">${opts.map(([v,t])=>`<button type="button" class="chip" data-k="${key}" data-v="${esc(v)}" aria-pressed="${String(cur)===String(v)}">${esc(t)}</button>`).join("")}</div></div>`}
-const MIXOPT=[["es","Esiti e gol"],["gi","Con tiri dei giocatori"],["st","Con angoli, falli, fuorigioco"],["tt","Tutto (anche ammoniti)"]];
+const MIXOPT=[["es","Esiti e gol"],["gi","Con tiri dei giocatori"],["st","Con angoli, falli, fuorigioco"],["tt","Tutto (anche ammoniti)"],["mg","Solo multigol"]];
 const STATFAM=["corner","falli","fuori","amm","tiri_sq"];
 function costruisciMultipla(pool,Q,seed,mix){
  const c=pool.filter(x=>x.quota>=1.15);
@@ -498,7 +500,7 @@ function costruisciMultipla(pool,Q,seed,mix){
   for(let i=0;i<c.length;i++){const k=-Math.log(R()+1e-9)/w[i];if(ord.length>=40&&k>=peggio)continue;
    let j=ord.length;while(j>0&&ord[j-1][0]>k)j--;ord.splice(j,0,[k,c[i]]);if(ord.length>40)ord.pop();peggio=ord.length>=40?ord[39][0]:Infinity}
   const sel=[];let lq=0;
-  for(const [,x] of ord){if(lq>=lo)break;const l=Math.log(x.quota);if(lq+l>hi)continue;if(!ammesso(sel,x,cap))continue;sel.push(x);lq+=l;if(sel.length>=10)break}
+  for(const [,x] of ord){if(lq>=lo)break;const l=Math.log(x.quota);if(lq+l>hi)continue;if(!ammesso(sel,x,cap+(mix==="mg"?8:0)))continue;sel.push(x);lq+=l;if(sel.length>=10)break}
   if(lq<lo||lq>hi||sel.length<minLeg)continue;
   const sc=valuta(sel,mix);if(sc===null)continue;
   best.push({sc,legs:sel,lq});
@@ -537,7 +539,7 @@ function costruisciScalata(pool,n,minq,seed,mix){
    const cand=l.slice().sort(()=>R()-.5).concat(l);
    for(const x of cand){
     if(sel.some(y=>Math.abs(new Date(y.ts)-new Date(x.ts))<GAP))continue;
-    if(!ammesso(sel,x,0))continue;sel.push(x);break}
+    if(!ammesso(sel,x,mix==="mg"?8:0))continue;sel.push(x);break}
    if(sel.length>=n)break;
   }
   if(sel.length<n)continue;
