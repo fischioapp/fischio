@@ -474,10 +474,10 @@ function ammesso(sel,x,cap){ // controlla caps di famiglia e di Under
  return true;
 }
 function valuta(legs,mix){
+ if(mix==="mg")return legs.reduce((t,l)=>t+Math.log(l.p*l.r),0);
  const fam=new Set(legs.map(l=>l.fam)).size;const n=legs.length;
  if(n>=3&&fam<Math.min(3,n))return null;
  const un=legs.filter(l=>l.under).length;if(un>Math.ceil(n/3))return null;
- if(mix==="mg")return legs.reduce((t,l)=>t+Math.log(l.p*l.r),0);
  if(n>=3&&legs.filter(l=>l.fam==="combo"||l.fam==="mg_sq").length<Math.ceil(n/3))return null;
  if(mix){const hg=legs.some(l=>l.gr==="g"),hs=legs.some(l=>STATFAM.includes(l.fam));
   if(mix==="gi"&&n>=3&&!hg)return null;if(mix==="st"&&n>=3&&!hs)return null;
