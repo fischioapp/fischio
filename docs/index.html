@@ -436,8 +436,15 @@ function poolSel(mix){
   const add=(k,sel,p,q,gr,fam,qq)=>{if(p<pmin||p>.9)return;out.push({...base,key:k,sel,p,qmin:q,gr,fam,under:èUnder(k),r:AFFID[fam],quota:qq>1?qq:Math.max(1.01,MARG_Q/p)})};
   const mk=Object.assign({},c.mercati||{},mercatiExtra(m));
   if(!Object.keys(mk).length){(c.singole||[]).forEach(v=>mk[v.m]=v.p);[...((c.mercati_speciali||{}).tiri_porta||[]),...((c.mercati_speciali||{}).ammonizioni_extra||[])].forEach(v=>mk[v.m]=v.p)}
-  for(const [k,p] of Object.entries(mk)){
+  const mm=(m.raw||{}).mercato;
+  const ancora=(k,p)=>{  // su 1X2 e Over/Under 2,5 la probabilità non supera mai quella del mercato: dove le quote ci sono, mi fido di loro
+   let pm=null;
+   if(mm){pm={"1":mm[0],"X":mm[1],"2":mm[2],"1X":mm[0]+mm[1],"X2":mm[1]+mm[2],"12":mm[0]+mm[2]}[k]}
+   if((k==="Over 2,5"||k==="Under 2,5")&&qb["Over 2,5"]&&qb["Under 2,5"]){const o=1/qb["Over 2,5"],u=1/qb["Under 2,5"];pm=(k==="Over 2,5"?o:u)/(o+u)}
+   return pm==null?p:Math.min(p,pm)};
+  for(const [k,p0] of Object.entries(mk)){
    if(!okSt&&STATFAM.includes(famDi(k)))continue;
+   const p=ancora(k,p0);
    add(k,nomeSel(m,k),p,Math.round(1.03/p*100)/100,"m",famDi(k),qb[k]);
   }
   if(okG&&m.giocatori)for(const lato of ["casa","ospite"]){const sq=lato==="casa"?m.h:m.a;
