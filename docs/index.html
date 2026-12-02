@@ -398,41 +398,99 @@ const vuoto=t=>`<div class="box"><p class="help">${t}</p></div>`;
 let smul=Object.assign({g:null,q:5,mix:"gi"},store.get("smul",{}));
 let sscal=Object.assign({g:null,n:4,minq:1.5,mix:"gi"},store.get("sscal",{}));
 const MARG_Q=0.93;   // quota stimata = 0,93 / probabilità (i bookmaker tengono circa il 7% a selezione)
+const AFFID={esito:1,gol_ou:1,gol:1,mg:.97,g_tiri:.93,g_amm:.8,corner:.88,falli:.85,fuori:.8,amm:.85,tiri_sq:.9};
+const NOMEFAM={esito:"esito",gol_ou:"over/under gol",gol:"gol/nogol",mg:"multigol",g_tiri:"tiri giocatore",g_amm:"ammonito",corner:"angoli",falli:"falli",fuori:"fuorigioco",amm:"ammonizioni",tiri_sq:"tiri squadra"};
+const MERCATI_ESITO=["1","X","2","1X","X2","12"];
+const famDi=k=>MERCATI_ESITO.includes(k)?"esito":/^(Over|Under) /.test(k)?"gol_ou":(k==="Gol"||k==="NoGol")?"gol":/^Multigol/.test(k)?"mg":/^Corner/.test(k)?"corner":/^Ammonizioni/.test(k)?"amm":/^TiP/.test(k)?"tiri_sq":/^Falli/.test(k)?"falli":/^Fuorigioco/.test(k)?"fuori":/^Angoli|^Calci d'angolo/.test(k)?"corner":"gol_ou";
+const èUnder=k=>/Under|^NoGol/.test(k);
+function nomeSel(m,k){
+ if(k==="1")return "1: vince "+m.h;if(k==="2")return "2: vince "+m.a;if(k==="X")return "X: pareggio";
+ if(k==="1X")return "1X: "+m.h+" non perde";if(k==="X2")return "X2: "+m.a+" non perde";if(k==="12")return "12: non pareggiano";
+ if(/^(Over|Under) /.test(k))return k+" gol";if(k==="Gol")return "Gol: segnano entrambe";if(k==="NoGol")return "NoGol: non segnano entrambe";
+ if(/^Multigol/.test(k))return k+" (gol totali)";
+ if(/^TiP Totali/.test(k))return k.replace("TiP Totali","Tiri in porta totali");
+ if(/^TiP Casa/.test(k))return k.replace("TiP Casa","Tiri in porta "+m.h);
+ if(/^TiP Ospite/.test(k))return k.replace("TiP Ospite","Tiri in porta "+m.a);
+ if(/^Corner/.test(k))return k.replace("Corner","Angoli totali");
+ if(/^Ammonizioni/.test(k))return k.replace("Ammonizioni","Cartellini totali");
+ return k;
+}
+function nbOver(mu,r,L){const q=mu/(r+mu);let pm=Math.pow(r/(r+mu),r),cdf=0;for(let i=0;i<=Math.floor(L);i++){cdf+=pm;pm*=(i+r)/(i+1)*q}return Math.max(0,1-cdf)}
+function mercatiExtra(m){
+ const out={};const mk=m.consigli&&m.consigli.mercati||{};
+ const riga=n=>(m.s||[]).find(r=>r[0]===n);
+ for(const [nome,pre,r] of [["Falli","Falli",40],["Fuorigioco","Fuorigioco",15],["Calci d'angolo","Angoli",30]]){
+  if(pre==="Angoli"&&Object.keys(mk).some(k=>/^Corner/.test(k)))continue;
+  const x=riga(nome);if(!x)continue;const mu=x[1]+x[2];if(mu<=0)continue;const base=Math.max(Math.round(mu),2);
+  for(const L of [base-1.5,base-.5,base+.5,base+1.5]){if(L<.5)continue;const o=nbOver(mu,r,L);
+   out[`${pre} Over ${String(L).replace(".",",")}`]=o;out[`${pre} Under ${String(L).replace(".",",")}`]=1-o}
+ }
+ return out;
+}
 function poolSel(mix){
- const now=Date.now(),out=[];const pmin={es:.45,gi:.35,tt:.15}[mix]||.35;
+ const now=Date.now(),out=[];const pmin=.35;const okSt=mix==="st"||mix==="tt",okG=mix==="gi"||mix==="tt";
  for(const m of ((D&&D.partite)||[])){
   if(m.stato!=="programmata"||new Date(m.ts).getTime()<=now||!m.consigli)continue;
   const base={id:m.id,partita:m.h+" – "+m.a,lega:m.lega_nome,when:m.when,ts:m.ts,day:dataDi(m)};
-  const add=(sel,p,q,gr,qb)=>{if(p>=pmin&&p<=.97)out.push({...base,sel,p,qmin:q,gr,quota:qb||Math.max(1.01,MARG_Q/p)})};
-  const c=m.consigli,ms=c.mercati_speciali;
-  (c.singole||[]).forEach(v=>add(v.m,v.p,v.qmin,"m",v.q&&v.q>1?v.q:0));
-  if(ms)[...(ms.tiri_porta||[]),...(ms.ammonizioni_extra||[])].forEach(v=>add(v.m,v.p,v.qmin,"m"));
-  if(mix!=="es"&&m.giocatori)for(const lato of ["casa","ospite"]){const sq=lato==="casa"?m.h:m.a;
-   m.giocatori[lato].tiri.forEach(g=>{if(g.tit>=3)add(g.n+" ("+sq+"): almeno 1 tiro in porta",g.tip1,qm(g.tip1),"g")});
-   if(mix==="tt")m.giocatori[lato].gialli.forEach(g=>{if(g.tit>=3)add(g.n+" ("+sq+"): ammonito",g.amm,qm(g.amm),"g")});
+  const c=m.consigli,qb=c.quote||{};
+  const add=(k,sel,p,q,gr,fam,qq)=>{if(p<pmin||p>.9)return;out.push({...base,key:k,sel,p,qmin:q,gr,fam,under:èUnder(k),r:AFFID[fam],quota:qq>1?qq:Math.max(1.01,MARG_Q/p)})};
+  const mk=Object.assign({},c.mercati||{},mercatiExtra(m));
+  if(!Object.keys(mk).length){(c.singole||[]).forEach(v=>mk[v.m]=v.p);[...((c.mercati_speciali||{}).tiri_porta||[]),...((c.mercati_speciali||{}).ammonizioni_extra||[])].forEach(v=>mk[v.m]=v.p)}
+  for(const [k,p] of Object.entries(mk)){
+   if(!okSt&&STATFAM.includes(famDi(k)))continue;
+   add(k,nomeSel(m,k),p,Math.round(1.03/p*100)/100,"m",famDi(k),qb[k]);
+  }
+  if(okG&&m.giocatori)for(const lato of ["casa","ospite"]){const sq=lato==="casa"?m.h:m.a;
+   m.giocatori[lato].tiri.forEach(g=>{if(g.tit>=3)add("g:"+g.n,g.n+" ("+sq+"): almeno 1 tiro in porta",g.tip1,qm(g.tip1),"g","g_tiri")});
+   if(mix==="tt")m.giocatori[lato].gialli.forEach(g=>{if(g.tit>=3)add("a:"+g.n,g.n+" ("+sq+"): ammonito",g.amm,qm(g.amm),"g","g_amm")});
   }
  }
  return out;
 }
+function rng(seed){let a=seed>>>0;return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+const hashStr=s=>{let h=2166136261;for(const c of s)h=Math.imul(h^c.charCodeAt(0),16777619);return h>>>0};
+const CAP={esito:3,gol_ou:2,gol:2,mg:2,g_tiri:3,g_amm:2,corner:2,falli:2,fuori:2,amm:1,tiri_sq:1};
+function ammesso(sel,x,cap){ // controlla caps di famiglia e di Under
+ if(sel.some(l=>l.id===x.id&&l.gr===x.gr))return false;
+ const nf=sel.filter(l=>l.fam===x.fam).length;if(nf>=(CAP[x.fam]||2)+cap)return false;
+ if(x.under&&sel.filter(l=>l.under).length>=2+cap)return false;
+ return true;
+}
+function valuta(legs,mix){
+ const fam=new Set(legs.map(l=>l.fam)).size;const n=legs.length;
+ if(n>=3&&fam<Math.min(3,n))return null;
+ const un=legs.filter(l=>l.under).length;if(un>Math.ceil(n/3))return null;
+ if(mix){const hg=legs.some(l=>l.gr==="g"),hs=legs.some(l=>STATFAM.includes(l.fam));
+  if(mix==="gi"&&n>=3&&!hg)return null;if(mix==="st"&&n>=3&&!hs)return null;
+  if(mix==="tt"&&n>=3&&!(hg||hs))return null;if(mix==="tt"&&n>=5&&!(hg&&hs))return null}
+ return legs.reduce((t,l)=>t+Math.log(l.p*l.r),0)+.12*fam;
+}
 const giorniPool=P=>[...new Set(P.map(x=>x.day))].sort().slice(0,7);
 function giornoScelto(st,P,predef){const g=giorniPool(P);if(st.g==="TUTTI")return "TUTTI";if(st.g&&g.includes(st.g))return st.g;if(predef==="TUTTI")return "TUTTI";const o=oggiIso();return g.includes(o)?o:"TUTTI"}
 function riga(lab,key,st,opts,cur){return `<div class="ctl"><span>${lab}</span><div class="scroll">${opts.map(([v,t])=>`<button type="button" class="chip" data-k="${key}" data-v="${esc(v)}" aria-pressed="${String(cur)===String(v)}">${esc(t)}</button>`).join("")}</div></div>`}
-const MIXOPT=[["es","Solo esiti e mercati"],["gi","Con tiri in porta dei giocatori"],["tt","Anche ammoniti"]];
-function costruisciMultipla(pool,Q){
- const c=pool.filter(x=>x.quota>=1.12).sort((a,b)=>b.p-a.p).slice(0,160);
- const top=Math.log(Q*1.15)+.001,B=.01,nb=Math.ceil(top/B)+2;
- let best=new Array(nb).fill(null);best[0]={legs:[],lq:0,lp:0,used:new Set()};
- for(const x of c){const lx=Math.log(x.quota),lpx=Math.log(x.p),k=x.id+x.gr;const snap=best.slice();
-  for(let b=0;b<nb;b++){const s=snap[b];if(!s||s.legs.length>=10||s.used.has(k))continue;
-   const lq=s.lq+lx;if(lq>top)continue;const j=Math.round(lq/B);if(j>=nb)continue;const lp=s.lp+lpx;
-   if(!best[j]||lp>best[j].lp)best[j]={legs:[...s.legs,x],lq,lp,used:new Set([...s.used,k])}}}
- const ok=best.filter(s=>s&&s.legs.length>=2&&Math.exp(s.lq)>=Q*.9).sort((a,b)=>b.lp-a.lp);
+const MIXOPT=[["es","Esiti e gol"],["gi","Con tiri dei giocatori"],["st","Con angoli, falli, fuorigioco"],["tt","Tutto (anche ammoniti)"]];
+const STATFAM=["corner","falli","fuori","amm","tiri_sq"];
+function costruisciMultipla(pool,Q,seed,mix){
+ const c=pool.filter(x=>x.quota>=1.15);
+ if(c.length<2)return [];
+ const lo=Math.log(Q*.92),hi=Math.log(Q*1.12),cap=Q>=30?1:0,minLeg=Q<4?2:3,R=rng(seed);
+ const w=c.map(x=>Math.pow(x.p*x.r,3));
+ const best=[];
+ for(let t=0;t<5000;t++){
+  const ord=c.map((x,i)=>[-Math.log(R()+1e-9)/w[i],x]).sort((a,b)=>a[0]-b[0]);
+  const sel=[];let lq=0;
+  for(const [,x] of ord){if(lq>=lo)break;const l=Math.log(x.quota);if(lq+l>hi)continue;if(!ammesso(sel,x,cap))continue;sel.push(x);lq+=l;if(sel.length>=10)break}
+  if(lq<lo||lq>hi||sel.length<minLeg)continue;
+  const sc=valuta(sel,mix);if(sc===null)continue;
+  best.push({sc,legs:sel,lq});
+ }
+ best.sort((a,b)=>b.sc-a.sc);
  const out=[];
- for(const s of ok){const ids=new Set(s.legs.map(l=>l.id+l.sel));
-  if(out.every(o=>o.legs.filter(l=>ids.has(l.id+l.sel)).length/o.legs.length<.5))out.push(s);if(out.length>=3)break}
- return out.map(s=>({legs:s.legs.sort((a,b)=>a.ts.localeCompare(b.ts)),p:Math.exp(s.lp),q:Math.exp(s.lq),qmin:s.legs.reduce((t,l)=>t*l.qmin,1)}));
+ for(const b of best){const ids=new Set(b.legs.map(l=>l.id+l.key));
+  if(out.every(o=>o.legs.filter(l=>ids.has(l.id+l.key)).length/o.legs.length<.5))out.push(b);if(out.length>=3)break}
+ return out.map(b=>({legs:b.legs.slice().sort((a,c)=>a.ts.localeCompare(c.ts)),p:b.legs.reduce((t,l)=>t*l.p,1),q:Math.exp(b.lq),qmin:b.legs.reduce((t,l)=>t*l.qmin,1)}));
 }
-function gambaQ(l){return `<div class="leg"><div><b>${esc(l.sel)}</b><small>${esc(l.partita)}, ${esc(l.lega)}, ${esc(l.when)}</small></div><div class="num">${pc(l.p)}<small>quota ~${q2(l.quota)}</small></div></div>`}
+function gambaQ(l){return `<div class="leg"><div><b>${esc(l.sel)}</b><small>${esc(l.partita)}, ${esc(l.lega)}, ${esc(l.when)}${l.r<.9?" · stima più incerta":""}</small></div><div class="num">${pc(l.p)}<small>quota ~${q2(l.quota)}</small></div></div>`}
 function vistaMultiple(){
  const P=poolSel(smul.mix);const g=giornoScelto(smul,P);const pg=g==="TUTTI"?P:P.filter(x=>x.day===g);
  const QU=[3,5,10,20,50,100];
@@ -441,27 +499,36 @@ function vistaMultiple(){
  ${riga("Quota totale","q",smul,QU.map(x=>[x,"x"+x]),QU.includes(Number(smul.q))?smul.q:"")}
  <div class="ctl"><span>Oppure scrivila</span><input type="number" id="qcustom" min="1.5" max="500" step="0.5" value="${smul.q}" aria-label="Quota totale desiderata"></div>
  ${riga("Selezioni","mix",smul,MIXOPT,smul.mix)}</div>`;
- const R=pg.length>=2?costruisciMultipla(pg,Number(smul.q)):[];
+ const R=pg.length>=2?costruisciMultipla(pg,Number(smul.q),hashStr(g+smul.mix+smul.q),smul.mix):[];
  if(!R.length)return h+vuoto(`Per ${g==="TUTTI"?"questi giorni":"questo giorno"} non riesco a comporre una multipla vicina a quota ${q2(Number(smul.q))} con le partite disponibili. Prova un altro giorno, una quota più bassa o più tipi di selezione.`);
  h+=`<div class="tickets">${R.map((r,i)=>ticket(`Multipla ${i+1}: quota ~${q2(r.q)}`,`${r.legs.length} selezioni`,r.legs.map(gambaQ).join(""),`<span>Probabilità: <b>${pc(r.p)}</b></span><span>Gioca solo se la quota totale è almeno <b>${q2(r.qmin)}</b></span><span>Puntata <input type="number" class="stake" min="1" step="1" value="${puntata}" aria-label="Puntata in euro"> € vince ~<b>${(puntata*r.q).toFixed(2).replace(".",",")} €</b></span>`)).join("")}</div>
  <p class="help" style="margin-top:12px">Le probabilità si moltiplicano: una multipla con quota alta è una giocata rischiosa, anche se composta da selezioni singolarmente solide. Il cartellino e i tiri dei giocatori valgono solo se il giocatore scende in campo.</p>`;
  return h;
 }
-function costruisciScalata(pool,n,minq){
+function costruisciScalata(pool,n,minq,seed,mix){
  const per={};
- for(const x of pool){if(x.quota<minq)continue;const k=x.id;if(!per[k]||x.p>per[k].p)per[k]=x}
- const c=Object.values(per).sort((a,b)=>a.ts.localeCompare(b.ts));
- if(c.length<n)return null;
- const t=c.map(x=>new Date(x.ts).getTime()),GAP=2.75*3600e3;
- const dp=Array.from({length:n+1},()=>new Array(c.length).fill(null));
- c.forEach((x,i)=>{dp[1][i]={lp:Math.log(x.p),prev:-1}});
- for(let j=2;j<=n;j++)for(let i=0;i<c.length;i++)for(let k=0;k<i;k++){
-  if(!dp[j-1][k]||t[i]-t[k]<GAP)continue;const lp=dp[j-1][k].lp+Math.log(c[i].p);
-  if(!dp[j][i]||lp>dp[j][i].lp)dp[j][i]={lp,prev:k}}
- let bi=-1;for(let i=0;i<c.length;i++)if(dp[n][i]&&(bi<0||dp[n][i].lp>dp[n][bi].lp))bi=i;
- if(bi<0)return null;
- const legs=[];let i=bi;for(let j=n;j>=1;j--){legs.unshift(c[i]);i=dp[j][i].prev}
- return {legs,p:Math.exp(dp[n][bi].lp)};
+ for(const x of pool){if(x.quota<minq)continue;(per[x.id]=per[x.id]||[]).push(x)}
+ const matches=Object.values(per).map(l=>l.sort((a,b)=>b.p*b.r-a.p*a.r).slice(0,5));
+ if(matches.length<n)return null;
+ const R=rng(seed),GAP=2.75*3600e3;let best=null;
+ for(let t=0;t<4000;t++){
+  const ord=matches.map(l=>[-Math.log(R()+1e-9)/Math.pow(l[0].p*l[0].r,3),l]).sort((a,b)=>a[0]-b[0]);
+  const sel=[];
+  for(const [,l] of ord){
+   const cand=l.slice().sort(()=>R()-.5).concat(l);
+   for(const x of cand){
+    if(sel.some(y=>Math.abs(new Date(y.ts)-new Date(x.ts))<GAP))continue;
+    if(!ammesso(sel,x,0))continue;sel.push(x);break}
+   if(sel.length>=n)break;
+  }
+  if(sel.length<n)continue;
+  const sc=valuta(sel.slice().sort((a,b)=>a.ts.localeCompare(b.ts)),mix);if(sc===null)continue;
+  const v=sc;
+  if(!best||v>best.v)best={v,legs:sel};
+ }
+ if(!best)return null;
+ const legs=best.legs.slice().sort((a,b)=>a.ts.localeCompare(b.ts));
+ return {legs,p:legs.reduce((t,l)=>t*l.p,1)};
 }
 function vistaScalata(){
  const P=poolSel(sscal.mix);const g=giornoScelto(sscal,P,"TUTTI");const pg=g==="TUTTI"?P:P.filter(x=>x.day===g);
@@ -470,10 +537,10 @@ function vistaScalata(){
  ${riga("Passi","sn",sscal,[3,4,5,6,8].map(x=>[x,String(x)]),sscal.n)}
  ${riga("Quota minima per passo","smq",sscal,[1.3,1.5,1.7,2,2.5].map(x=>[x,q2(x)]),sscal.minq)}
  ${riga("Selezioni","smix",sscal,MIXOPT,sscal.mix)}</div>`;
- const r=costruisciScalata(pg,Number(sscal.n),Number(sscal.minq));
+ const r=costruisciScalata(pg,Number(sscal.n),Number(sscal.minq),hashStr(g+sscal.mix+sscal.n+sscal.minq),sscal.mix);
  if(!r)return h+vuoto("Con queste scelte non ci sono abbastanza partite adatte. Prova un altro giorno, meno passi, una quota minima più bassa o più tipi di selezione.");
  let cassa=puntata,righe="";
- r.legs.forEach((l,i)=>{cassa*=l.quota;righe+=`<div class="leg"><div><b>Passo ${i+1}: ${esc(l.sel)}</b><small>${esc(l.partita)}, ${esc(l.lega)}, ${esc(l.when)}</small></div><div class="num">${pc(l.p)}<small>quota ~${q2(l.quota)}</small></div></div>`});
+ r.legs.forEach((l,i)=>{cassa*=l.quota;righe+=`<div class="leg"><div><b>Passo ${i+1}: ${esc(l.sel)}</b><small>${esc(l.partita)}, ${esc(l.lega)}, ${esc(l.when)}${l.r<.9?" · stima più incerta":""}</small></div><div class="num">${pc(l.p)}<small>quota ~${q2(l.quota)}</small></div></div>`});
  return h+`<div class="tickets">${ticket("Scalata a "+r.legs.length+" passi","in ordine di orario",righe,`<span>Puntata iniziale <input type="number" class="stake" min="1" step="1" value="${puntata}" aria-label="Puntata iniziale in euro"> €</span><span>Arrivi in fondo: <b>${pc(r.p)}</b></span><span>Incasso se vinci tutto: <b>${cassa.toFixed(2).replace(".",",")} €</b></span>`)}</div>`;
 }
 function renderSched(){

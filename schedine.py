@@ -303,6 +303,7 @@ def arricchisci(partite):
                 "singole": singole(an, q),
                 "mycombo": combo,
                 "quote": q,
+                "mercati": {k: round(v, 3) for k, v in an["p"].items()},
                 "mercati_speciali": mercati_speciali(an),
                 "marcatori": marcatori_stima(x["raw"], x.get("h", "Casa"), x.get("a", "Ospite")),
             }
