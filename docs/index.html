@@ -168,6 +168,10 @@ li:nth-child(3n+1){border-color:var(--home)}li:nth-child(3n+2){border-color:var(
 .leg .num small{font-family:var(--sans)}
 .ft{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;padding-top:12px;font-size:.86rem}
 .ft b{font-family:var(--disp);font-weight:500}
+.btn{padding:6px 14px;border-radius:999px;border:1px solid var(--line);background:var(--panel);font-size:.86rem;white-space:nowrap}
+.btn.ok{opacity:.55;cursor:default}
+.avv{border-left:3px solid var(--ko);margin-top:16px}
+.avv li{margin:4px 0}
 .kpi{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
 .kpi div{background:var(--soft);border-radius:16px;padding:14px 12px}
 .kpi b{display:inline-block;font-family:var(--disp);font-weight:800;font-size:1.7rem;letter-spacing:-.03em;background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent}
@@ -234,7 +238,7 @@ const pc=p=>Math.round(p*100)+"%";
 const q2=x=>Number(x).toFixed(2).replace(".",",");
 const n1=x=>Number(x).toFixed(1).replace(".",",");
 const LEV={"Sicura":"var(--ok)","Equilibrata":"var(--brass)","Ambiziosa":"var(--ko)"};
-const SUBS=[["scalata","Scalata"],["multiple","Multiple"],["mycombo","MyCombo"],["stat","Corner e cartellini"],["tiri","Tiri e gol"],["giocatori","Giocatori"]];
+const SUBS=[["scalata","Scalata"],["multiple","Multiple"],["mycombo","MyCombo"],["salvate","Salvate"],["stat","Corner e cartellini"],["tiri","Tiri e gol"],["giocatori","Giocatori"]];
 const PAGINA=60;
 const store={get(k,d){try{const v=localStorage.getItem(k);return v===null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
 let D=null,ST=null,BT=null,AM=null,vista=store.get("vista","partite"),sub="scalata",puntata=10,mostrate=PAGINA;
@@ -394,6 +398,101 @@ window.addEventListener("popstate",()=>{if(aperta!==null){aperta=null;$("scheda"
 const leg=g=>`<div class="leg"><div><b>${esc(g.sel)}</b><small>${esc(g.partita)}, ${esc(g.lega)}, ${esc(g.when)}</small></div><div class="num">${pc(g.p)}<small>minima ${q2(g.qmin)}</small></div></div>`;
 const ticket=(t,s,body,ft)=>`<article class="ticket"><div class="hd"><b>${esc(t)}</b><span>${esc(s||"")}</span></div>${body}<div class="ft">${ft}</div></article>`;
 const vuoto=t=>`<div class="box"><p class="help">${t}</p></div>`;
+
+/* ---------------- coerenza tra schedine e salvataggio ---------------- */
+let salvate=store.get("salvate",[]);
+const ULT={mul:[],scal:null,mc:[]};
+function posizione(key){ // struttura di un mercato, per riconoscere gli esiti opposti sulla stessa partita
+ const o={esito:null,gol:null,over:null,under:null};
+ for(const part of String(key).split(" + ")){
+  const t=part.trim();
+  const E={"1":["1"],"X":["X"],"2":["2"],"1X":["1","X"],"X2":["X","2"],"12":["1","2"]}[t];
+  if(E){o.esito=E;continue}
+  if(t==="Gol"){o.gol="G";continue}
+  if(t==="NoGol"){o.gol="N";continue}
+  let m=t.match(/^Over (\d),(\d)$/);if(m){const v=+(m[1]+"."+m[2]);o.over=o.over==null?v:Math.max(o.over,v);continue}
+  m=t.match(/^Under (\d),(\d)$/);if(m){const v=+(m[1]+"."+m[2]);o.under=o.under==null?v:Math.min(o.under,v)}
+ }
+ return o;
+}
+function contraddice(k1,k2){
+ const a=posizione(k1),b=posizione(k2);
+ if(a.esito&&b.esito&&!a.esito.some(x=>b.esito.includes(x)))return true;
+ if(a.gol&&b.gol&&a.gol!==b.gol)return true;
+ if(a.over!=null&&b.under!=null&&b.under<=a.over)return true;
+ if(b.over!=null&&a.under!=null&&a.under<=b.over)return true;
+ const gu=(x,y)=>x.gol==="G"&&y.under!=null&&y.under<=1.5;
+ return gu(a,b)||gu(b,a);
+}
+function conflitti(A,B){const o=[];for(const x of A)for(const y of B)if(x.id!=null&&x.id===y.id&&x.key!==y.key&&contraddice(x.key,y.key))o.push([x,y]);return o}
+function compatibileConAltre(b,out){ // una partita già usata in un'altra multipla deve avere lo stesso esito, e le partite in comune sono poche
+ for(const o of out){
+  const ca=new Map(o.legs.map(l=>[l.id+"|"+l.gr,l]));
+  for(const l of b.legs){const m=ca.get(l.id+"|"+l.gr);if(m&&m.key!==l.key)return false}
+  const ids=new Set(o.legs.map(l=>l.id));
+  const shared=new Set(b.legs.filter(l=>ids.has(l.id)).map(l=>l.id)).size;
+  if(shared>Math.max(1,Math.floor(Math.min(o.legs.length,b.legs.length)/3)))return false;
+  if(conflitti(o.legs,b.legs).length)return false;
+ }
+ return true;
+}
+function escludiContraddizioni(P){ // le nuove schedine non contraddicono quelle già salvate
+ const ora=Date.now(),sv=[];
+ salvate.forEach(sc=>sc.legs.forEach(l=>{if(l.id!=null&&new Date(l.ts).getTime()>ora)sv.push(l)}));
+ if(!sv.length)return {P,n:0};
+ const ok=P.filter(x=>!sv.some(l=>l.id===x.id&&l.key!==x.key&&contraddice(l.key,x.key)));
+ return {P:ok,n:P.length-ok.length};
+}
+const sigDi=(tipo,legs)=>String(hashStr(tipo+legs.map(l=>l.id+"|"+l.key).join(",")));
+const èSalvata=(tipo,legs)=>salvate.some(x=>x.sid===sigDi(tipo,legs));
+function btnSalva(tipo,i,legs){return èSalvata(tipo,legs)?`<span><button type="button" class="btn ok" disabled>Salvata ✓</button></span>`:`<span><button type="button" class="btn salva" data-t="${tipo}" data-i="${i}">Salva</button></span>`}
+function salvaTicket(tipo,i){
+ let s=null;
+ const leg=l=>({id:l.id,key:l.key,sel:l.sel,partita:l.partita,lega:l.lega,when:l.when,ts:l.ts,p:l.p,quota:l.quota,qmin:l.qmin});
+ if(tipo==="mul"){const r=ULT.mul[i];if(r)s={tipo,titolo:"Multipla quota ~"+q2(r.q),q:r.q,p:r.p,qmin:r.qmin,legs:r.legs.map(leg)}}
+ if(tipo==="scal"){const r=ULT.scal;if(r)s={tipo,titolo:"Scalata a "+r.legs.length+" passi",q:null,p:r.p,qmin:null,legs:r.legs.map(leg)}}
+ if(tipo==="mc"){const r=ULT.mc[i];if(r&&r.id!=null)s={tipo,titolo:r.partita,q:null,p:r.p,qmin:r.qmin,legs:[{id:r.id,key:r.legs.join(" + "),sel:r.legs.join(" + "),partita:r.partita,lega:r.lega,when:r.when,ts:r.ts,p:r.p,quota:null,qmin:r.qmin}]}}
+ if(!s)return;
+ s.sid=sigDi(tipo,s.legs);s.salvata=new Date().toISOString();
+ if(salvate.some(x=>x.sid===s.sid))return;
+ salvate.unshift(s);store.set("salvate",salvate);
+}
+function vistaSalvate(){
+ const ora=Date.now();
+ let h=`<p class="help" style="margin-top:16px">Qui restano le schedine che hai salvato, identiche a come le hai viste: non cambiano quando i dati si aggiornano. Le nuove multiple non contraddicono mai queste. Per toglierne una, usa Rimuovi.</p>`;
+ if(!salvate.length)return h+vuoto("Non hai ancora salvato nessuna schedina. Usa il tasto Salva su una multipla, una scalata o una MyCombo.");
+ const avv=[],viv=salvate.map(sc=>({sc,legs:sc.legs.filter(l=>new Date(l.ts).getTime()>ora)}));
+ for(let a=0;a<viv.length;a++)for(let b=a+1;b<viv.length;b++)
+  for(const [x,y] of conflitti(viv[a].legs,viv[b].legs))avv.push(`<li><b>${esc(x.partita)}</b>: in “${esc(viv[a].sc.titolo)}” hai ${esc(x.sel)}, in “${esc(viv[b].sc.titolo)}” hai ${esc(y.sel)}. Si contraddicono: una delle due perde di sicuro.</li>`);
+ const gr={};
+ viv.forEach(({sc,legs})=>legs.forEach(l=>{const k=l.id+"|"+l.key;(gr[k]=gr[k]||{l,n:new Set()}).n.add(sc.sid)}));
+ Object.values(gr).filter(g=>g.n.size>1).forEach(g=>avv.push(`<li><b>${esc(g.l.partita)}</b>: ${esc(g.l.sel)} è in ${g.n.size} schedine. Se salta, saltano tutte e ${g.n.size}.</li>`));
+ if(avv.length)h+=`<section class="box avv"><h3>Attenzione se le giochi tutte</h3><ul class="help" style="margin:8px 0 0 18px">${avv.join("")}</ul></section>`;
+ h+=`<div class="tickets">${salvate.map((sc,i)=>ticket(sc.titolo,"salvata il "+new Date(sc.salvata).toLocaleDateString("it-IT",{day:"numeric",month:"short"}),
+  sc.legs.map(l=>`<div class="leg"><div><b>${esc(l.sel)}</b><small>${esc(l.partita)}, ${esc(l.lega)}, ${esc(l.when)}${new Date(l.ts).getTime()<=ora?" · partita iniziata":""}</small></div><div class="num">${pc(l.p)}${l.quota>1?`<small>quota ~${q2(l.quota)}</small>`:""}</div></div>`).join(""),
+  `<span>Probabilità: <b>${pc(sc.p)}</b></span>${sc.qmin?`<span>Gioca da <b>${q2(sc.qmin)}</b> in su</span>`:""}<span><button type="button" class="btn rimuovi" data-i="${i}">Rimuovi</button></span>`)).join("")}</div>`;
+ return h;
+}
+let mcfreeze=store.get("mcfreeze",null);
+function listaMyCombo(S){ // l'elenco resta quello finché non inizia una partita: non si rimescola a ogni aggiornamento
+ const ora=Date.now();
+ const arr=r=>{const m=((D&&D.partite)||[]).find(x=>x.h+" - "+x.a===r.partita);return Object.assign({},r,{id:m?m.id:null,ts:m?m.ts:null})};
+ let L=((mcfreeze&&mcfreeze.items)||[]).filter(r=>r.ts&&new Date(r.ts).getTime()>ora);
+ const gia=new Set(L.map(r=>r.partita));
+ for(const r of (S.mycombo||[]).map(arr)){if(L.length>=5)break;if(r.ts&&new Date(r.ts).getTime()>ora&&!gia.has(r.partita)){L.push(r);gia.add(r.partita)}}
+ mcfreeze={items:L};store.set("mcfreeze",mcfreeze);
+ return L;
+}
+let mulgen=store.get("mulgen",{});
+function multipleStabili(pg,g){ // stesse multiple finché non inizia una partita o premi Rigenera
+ const ora=Date.now(),chiave=[g,smul.mix,smul.q,smul.salt||0].join("|");
+ for(const k of Object.keys(mulgen))if(mulgen[k].some(r=>r.legs.some(l=>new Date(l.ts).getTime()<=ora)))delete mulgen[k];
+ if(mulgen[chiave])return mulgen[chiave];
+ const R=pg.length>=2?costruisciMultipla(pg,Number(smul.q),hashStr(chiave),smul.mix):[];
+ if(R.length){mulgen[chiave]=R;const ks=Object.keys(mulgen);if(ks.length>20)delete mulgen[ks[0]]}
+ store.set("mulgen",mulgen);
+ return R;
+}
 /* ---------------- costruttore di scalate e multiple ---------------- */
 let smul=Object.assign({g:null,q:5,mix:"gi"},store.get("smul",{}));
 let sscal=Object.assign({g:null,n:4,minq:1.5,mix:"gi"},store.get("sscal",{}));
@@ -526,21 +625,22 @@ function costruisciMultipla(pool,Q,seed,mix){
  best.sort((a,b)=>b.sc-a.sc);
  const out=[];
  for(const b of best){const ids=new Set(b.legs.map(l=>l.id+l.key));
-  if(out.every(o=>o.legs.filter(l=>ids.has(l.id+l.key)).length/o.legs.length<.5))out.push(b);if(out.length>=3)break}
+  if(compatibileConAltre(b,out))out.push(b);if(out.length>=3)break}
  return out.map(b=>({legs:b.legs.slice().sort((a,c)=>a.ts.localeCompare(c.ts)),p:b.legs.reduce((t,l)=>t*l.p,1),q:Math.exp(b.lq),qmin:b.legs.reduce((t,l)=>t*l.qmin,1)}));
 }
 function gambaQ(l){return `<div class="leg"><div><b>${esc(l.sel)}</b><small>${esc(l.partita)}, ${esc(l.lega)}, ${esc(l.when)}${l.r<.9?" · stima più incerta":""}</small></div><div class="num">${pc(l.p)}<small>quota ~${q2(l.quota)}</small></div></div>`}
 function vistaMultiple(){
- const P=poolSel(smul.mix);const g=giornoScelto(smul,P);const pg=g==="TUTTI"?P:P.filter(x=>x.day===g);
+ const {P,n:escl}=escludiContraddizioni(poolSel(smul.mix));const g=giornoScelto(smul,P);const pg=g==="TUTTI"?P:P.filter(x=>x.day===g);
  const QU=[3,5,10,20,50,100];
  let h=`<p class="help" style="margin-top:16px">Scegli il giorno, la quota che vuoi raggiungere e che tipo di selezioni mettere. Il programma cerca la combinazione più probabile che arriva a quella quota. La quota delle selezioni è una stima (quella del bookmaker, dove l'ho, altrimenti ricavata dalla probabilità): confrontala sempre con la tua.</p>
  <div class="ctls">${riga("Giorno","g",smul,[["TUTTI","Tutti i giorni"],...giorniPool(P).map(d=>[d,etichettaGiorno(d)])],g)}
  ${riga("Quota totale","q",smul,QU.map(x=>[x,"x"+x]),QU.includes(Number(smul.q))?smul.q:"")}
  <div class="ctl"><span>Oppure scrivila</span><input type="number" id="qcustom" min="1.5" max="500" step="0.5" value="${smul.q}" aria-label="Quota totale desiderata"></div>
  ${riga("Selezioni","mix",smul,MIXOPT,smul.mix)}</div>`;
- const R=pg.length>=2?costruisciMultipla(pg,Number(smul.q),hashStr(g+smul.mix+smul.q),smul.mix):[];
+ h+=`<div class="ctl"><span>Multiple</span><button type="button" class="btn" id="rigenera">Rigenera</button></div><p class="help">Le multiple restano queste finché non premi Rigenera o inizia una delle partite: puoi cambiare giorno o quota e tornare, le ritrovi uguali. Se la stessa partita compare in più multiple ha sempre lo stesso esito.${escl?` Ho escluso ${escl} selezioni che contraddicono le schedine che hai salvato.`:""}</p>`;
+ const R=multipleStabili(pg,g);ULT.mul=R;
  if(!R.length)return h+vuoto(`Per ${g==="TUTTI"?"questi giorni":"questo giorno"} non riesco a comporre una multipla vicina a quota ${q2(Number(smul.q))} con le partite disponibili. Prova un altro giorno, una quota più bassa o più tipi di selezione.`);
- h+=`<div class="tickets">${R.map((r,i)=>ticket(`Multipla ${i+1}: quota ~${q2(r.q)}`,`${r.legs.length} selezioni`,r.legs.map(gambaQ).join(""),`<span>Probabilità: <b>${pc(r.p)}</b></span><span>Gioca solo se la quota totale è almeno <b>${q2(r.qmin)}</b></span><span>Puntata <input type="number" class="stake" min="1" step="1" value="${puntata}" aria-label="Puntata in euro"> € vince ~<b>${(puntata*r.q).toFixed(2).replace(".",",")} €</b></span>`)).join("")}</div>
+ h+=`<div class="tickets">${R.map((r,i)=>ticket(`Multipla ${i+1}: quota ~${q2(r.q)}`,`${r.legs.length} selezioni`,r.legs.map(gambaQ).join(""),`<span>Probabilità: <b>${pc(r.p)}</b></span><span>Gioca solo se la quota totale è almeno <b>${q2(r.qmin)}</b></span><span>Puntata <input type="number" class="stake" min="1" step="1" value="${puntata}" aria-label="Puntata in euro"> € vince ~<b>${(puntata*r.q).toFixed(2).replace(".",",")} €</b></span>${btnSalva("mul",i,r.legs)}`)).join("")}</div>
  <p class="help" style="margin-top:12px">Le probabilità si moltiplicano: una multipla con quota alta è una giocata rischiosa, anche se composta da selezioni singolarmente solide. Il cartellino e i tiri dei giocatori valgono solo se il giocatore scende in campo.</p>`;
  return h;
 }
@@ -570,7 +670,7 @@ function costruisciScalata(pool,n,minq,seed,mix){
  return {legs,p:legs.reduce((t,l)=>t*l.p,1)};
 }
 function vistaScalata(){
- const P=poolSel(sscal.mix);const g=giornoScelto(sscal,P,"TUTTI");const pg=g==="TUTTI"?P:P.filter(x=>x.day===g);
+ const {P,n:esclS}=escludiContraddizioni(poolSel(sscal.mix));const g=giornoScelto(sscal,P,"TUTTI");const pg=g==="TUTTI"?P:P.filter(x=>x.day===g);
  let h=`<p class="help" style="margin-top:16px">Scalata: giochi un passo alla volta e reinvesti tutto l'incasso nel passo dopo; se un passo salta, finisce lì. Ogni passo ha una quota di almeno quella scelta e i passi sono su partite diverse, distanziate di quasi 3 ore perché il risultato del passo prima sia già noto. Più la quota minima è alta, meno è probabile ogni passo (quota 1,50 vuol dire al massimo il 62% circa).</p>
  <div class="ctls">${riga("Giorno","sg",sscal,[["TUTTI","Tutti i giorni"],...giorniPool(P).map(d=>[d,etichettaGiorno(d)])],g)}
  ${riga("Passi","sn",sscal,[3,4,5,6,8].map(x=>[x,String(x)]),sscal.n)}
@@ -578,9 +678,9 @@ function vistaScalata(){
  ${riga("Selezioni","smix",sscal,MIXOPT,sscal.mix)}</div>`;
  const r=costruisciScalata(pg,Number(sscal.n),Number(sscal.minq),hashStr(g+sscal.mix+sscal.n+sscal.minq),sscal.mix);
  if(!r)return h+vuoto("Con queste scelte non ci sono abbastanza partite adatte. Prova un altro giorno, meno passi, una quota minima più bassa o più tipi di selezione.");
- let cassa=puntata,righe="";
+ ULT.scal=r;let cassa=puntata,righe="";
  r.legs.forEach((l,i)=>{cassa*=l.quota;righe+=`<div class="leg"><div><b>Passo ${i+1}: ${esc(l.sel)}</b><small>${esc(l.partita)}, ${esc(l.lega)}, ${esc(l.when)}${l.r<.9?" · stima più incerta":""}</small></div><div class="num">${pc(l.p)}<small>quota ~${q2(l.quota)}</small></div></div>`});
- return h+`<div class="tickets">${ticket("Scalata a "+r.legs.length+" passi","in ordine di orario",righe,`<span>Puntata iniziale <input type="number" class="stake" min="1" step="1" value="${puntata}" aria-label="Puntata iniziale in euro"> €</span><span>Arrivi in fondo: <b>${pc(r.p)}</b></span><span>Incasso se vinci tutto: <b>${cassa.toFixed(2).replace(".",",")} €</b></span>`)}</div>`;
+ return h+`<div class="tickets">${ticket("Scalata a "+r.legs.length+" passi","in ordine di orario",righe,`<span>Puntata iniziale <input type="number" class="stake" min="1" step="1" value="${puntata}" aria-label="Puntata iniziale in euro"> €</span><span>Arrivi in fondo: <b>${pc(r.p)}</b></span><span>Incasso se vinci tutto: <b>${cassa.toFixed(2).replace(".",",")} €</b></span>${btnSalva("scal",0,r.legs)}`)}</div>${esclS?`<p class="help">Ho escluso ${esclS} selezioni che contraddicono le schedine che hai salvato.</p>`:""}`;
 }
 function renderSched(){
  $("sub").innerHTML=SUBS.map(([k,n])=>`<button type="button" data-s="${k}" aria-pressed="${sub===k}">${n}</button>`).join("");
@@ -590,9 +690,11 @@ function renderSched(){
  if(sub==="scalata")h=vistaScalata();
  if(sub==="multiple")h=vistaMultiple();
  if(sub==="mycombo"){
-  h=`<p class="help" style="margin-top:16px">Combinazioni di più esiti nella stessa partita, con la probabilità congiunta calcolata correttamente (gli esiti non sono indipendenti). Confronta la quota del bookmaker con la quota minima.</p>`;
-  h+=S.mycombo&&S.mycombo.length?`<div class="tickets">${S.mycombo.map(r=>ticket(r.partita,r.lega+", "+r.when,r.legs.map(x=>`<div class="leg"><div><b>${esc(x)}</b></div></div>`).join(""),`<span>Probabilità: <b>${pc(r.p)}</b></span><span>Gioca da <b>${q2(r.qmin)}</b> in su</span>`)).join("")}</div>`:vuoto("Nessuna combinazione adatta nei prossimi giorni.");
+  h=`<p class="help" style="margin-top:16px">Combinazioni di più esiti nella stessa partita, con la probabilità congiunta calcolata correttamente (gli esiti non sono indipendenti). Confronta la quota del bookmaker con la quota minima. L'elenco resta lo stesso finché non inizia una delle partite; per rifarlo da capo premi Aggiorna elenco.</p><div class="ctl"><span>Elenco</span><button type="button" class="btn" id="aggmc">Aggiorna elenco</button></div>`;
+  const LM=listaMyCombo(S);ULT.mc=LM;
+  h+=LM.length?`<div class="tickets">${LM.map((r,i)=>ticket(r.partita,r.lega+", "+r.when,r.legs.map(x=>`<div class="leg"><div><b>${esc(x)}</b></div></div>`).join(""),`<span>Probabilità: <b>${pc(r.p)}</b></span><span>Gioca da <b>${q2(r.qmin)}</b> in su</span>${r.id!=null?btnSalva("mc",i,[{id:r.id,key:r.legs.join(" + ")}]):""}`)).join("")}</div>`:vuoto("Nessuna combinazione adatta nei prossimi giorni.");
  }
+ if(sub==="salvate")h=vistaSalvate();
  if(sub==="stat"){
   h=`<p class="help" style="margin-top:16px">Stime su corner e ammonizioni totali (solo per i campionati che hanno queste statistiche). Sono più incerte dei gol.</p>`;
   h+=S.statistiche&&S.statistiche.length?`<div class="tickets">${ticket("Corner e cartellini","selezioni più probabili",S.statistiche.map(leg).join(""),"<span>Una selezione per partita</span>")}</div>`:vuoto("Nessuna selezione adatta nei prossimi giorni.");
@@ -613,6 +715,10 @@ function renderSched(){
  }
  el.innerHTML=h;
  el.querySelectorAll(".stake").forEach(st=>st.onchange=()=>{const v=parseFloat(st.value);if(v>0){puntata=v;renderSched()}});
+ el.querySelectorAll(".salva").forEach(b=>b.onclick=()=>{salvaTicket(b.dataset.t,+b.dataset.i);renderSched()});
+ el.querySelectorAll(".rimuovi").forEach(b=>b.onclick=()=>{salvate.splice(+b.dataset.i,1);store.set("salvate",salvate);renderSched()});
+ const rg=$("rigenera");if(rg)rg.onclick=()=>{smul.salt=(smul.salt||0)+1;store.set("smul",smul);renderSched()};
+ const am=$("aggmc");if(am)am.onclick=()=>{mcfreeze=null;store.set("mcfreeze",null);renderSched()};
  const qc=$("qcustom");if(qc)qc.onchange=()=>{const v=parseFloat(qc.value);if(v>=1.5){smul.q=v;store.set("smul",smul);renderSched()}};
  el.querySelectorAll(".ctl .chip").forEach(b=>b.onclick=()=>{const k=b.dataset.k,v=b.dataset.v;
   if(k==="g")smul.g=v;else if(k==="q")smul.q=Number(v);else if(k==="mix")smul.mix=v;
