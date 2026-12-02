@@ -1,10 +1,10 @@
-# Aggiorna i pronostici ogni 3 ore e pubblica il sito su GitHub Pages.
+# Aggiorna i pronostici ogni ora e pubblica il sito su GitHub Pages.
 # Funziona da solo sui server di GitHub: il computer può restare spento.
 name: Aggiorna pronostici
 
 on:
   schedule:
-    - cron: "17 */3 * * *"     # ogni 3 ore (orario UTC)
+    - cron: "7 * * * *"          # ogni ora, al minuto 7 (orario UTC)
   workflow_dispatch:            # pulsante "Run workflow" per aggiornare subito
   push:
     branches: [main]
@@ -60,7 +60,7 @@ jobs:
 
       - name: Backtest settimanale (lunedì notte)
         run: |
-          if [ "${{ github.event_name }}" = "workflow_dispatch" ] || { [ "$(date -u +%u)" = "1" ] && [ "$(date -u +%H)" -lt 3 ]; }; then
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ] || { [ "$(date -u +%u)" = "1" ] && [ "$(date -u +%H)" -lt 1 ]; }; then
             python backtest.py || echo "Backtest non riuscito, resta quello precedente"
           fi
 
@@ -86,7 +86,7 @@ jobs:
       - name: Tieni attivo l'aggiornamento automatico
         if: github.event_name == 'schedule'
         run: |
-          if [ "$(date -u +%d)" = "01" ] && [ "$(date -u +%H)" -lt 3 ]; then
+          if [ "$(date -u +%d)" = "01" ] && [ "$(date -u +%H)" -lt 1 ]; then
             date -u > ultimo_controllo.txt
             git config user.name "fischio-bot"
             git config user.email "fischio-bot@users.noreply.github.com"

@@ -1,7 +1,7 @@
 # Fischio · pronostici calcio
 
 App web di pronostici statistici su circa 40 campionati, pensata per il telefono.
-Si aggiorna da sola ogni 3 ore sui server di GitHub: il computer può restare spento.
+Si aggiorna da sola ogni ora sui server di GitHub: il computer può restare spento.
 
 ## Com'è fatta la cartella
 
@@ -15,7 +15,7 @@ Si aggiorna da sola ogni 3 ore sui server di GitHub: il computer può restare sp
 | `storico.py` | Bilancio: salva i pronostici e li confronta coi risultati veri |
 | `backtest.py` | Prova del modello sulle partite passate (sezione "Affidabilità") |
 | `nomi.py` | Abbina i nomi delle squadre tra le varie fonti |
-| `.github/workflows/aggiorna.yml` | L'aggiornamento automatico ogni 3 ore |
+| `.github/workflows/aggiorna.yml` | L'aggiornamento automatico ogni ora |
 | `app.py` | Solo per provare in locale sul PC (facoltativo) |
 | `_vecchia_versione/` | La versione precedente, conservata per sicurezza (si può cancellare) |
 
@@ -33,7 +33,7 @@ Si aggiorna da sola ogni 3 ore sui server di GitHub: il computer può restare sp
    - **Android (Chrome)**: menu ⋮ → *Installa app* (o *Aggiungi a schermata Home*).
    - **iPhone (Safari)**: tasto Condividi → *Aggiungi alla schermata Home*.
 
-Da quel momento l'app si aggiorna da sola ogni 3 ore, anche col computer spento.
+Da quel momento l'app si aggiorna da sola ogni ora, anche col computer spento.
 
 ## Provarla sul PC (facoltativo)
 

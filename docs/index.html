@@ -8,7 +8,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Fischio">
-<meta name="description" content="Pronostici statistici su tutti i campionati, aggiornati ogni 3 ore.">
+<meta name="description" content="Pronostici statistici su tutti i campionati, aggiornati ogni ora.">
 <title>Fischio · pronostici calcio</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icone/icona-192.png">
@@ -47,6 +47,7 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--draw);outline-o
 .cerca svg{position:absolute;left:13px;top:50%;transform:translateY(-50%);width:18px;height:18px;fill:none;stroke:var(--mute);stroke-width:2}
 .scroll{display:flex;gap:8px;overflow-x:auto;padding:12px 2px 2px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
 .scroll::-webkit-scrollbar{display:none}
+.scroll[hidden]{display:none}
 .chip,.sub button{flex:0 0 auto;padding:7px 14px;border-radius:999px;border:1px solid var(--line);background:var(--panel);font-size:.88rem;white-space:nowrap}
 .chip small{color:var(--mute);margin-left:5px}
 .chip[aria-pressed="true"],.sub button[aria-pressed="true"]{background:var(--grad);color:#050507;border-color:transparent;font-weight:600}
@@ -177,7 +178,8 @@ input[type=number]{font:inherit;font-size:16px;width:80px;padding:3px 8px;border
  <div id="elenco">
   <label class="cerca"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="q" type="search" placeholder="Cerca una squadra" autocomplete="off" aria-label="Cerca una squadra"></label>
   <div class="scroll" id="giorni" role="group" aria-label="Giorno"></div>
-  <div class="scroll" id="chips" role="group" aria-label="Campionati"></div>
+  <div class="scroll" id="chips" role="group" aria-label="Nazione"></div>
+  <div class="scroll" id="chips2" role="group" aria-label="Competizione"></div>
   <div id="lista"></div>
  </div>
  <div id="scheda" hidden></div>
@@ -211,7 +213,7 @@ const SUBS=[["scalata","Scalata"],["multiple","Multiple"],["mycombo","MyCombo"],
 const PAGINA=60;
 const store={get(k,d){try{const v=localStorage.getItem(k);return v===null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
 let D=null,ST=null,BT=null,vista=store.get("vista","partite"),sub="scalata",puntata=10,mostrate=PAGINA;
-let lega=store.get("lega","ALL"),giorno="TUTTI",cerca="",preferiti=new Set(store.get("preferiti",[])),aperta=null;
+let zona=store.get("zona","ALL"),lega="ALL",giorno=null,nascosta=0,cerca="",preferiti=new Set(store.get("preferiti",[])),aperta=null;
 
 const sigla=n=>{const p=n.replace(/[^A-Za-zÀ-ÿ ]/g,"").split(/\s+/).filter(w=>w.length>2);return esc(((p[0]||n)[0]+(p[1]?p[1][0]:(p[0]||n)[1]||"")).toUpperCase())};
 const tinta=n=>{let x=0;for(const c of n)x=(x*31+c.charCodeAt(0))%360;return x};
@@ -227,27 +229,38 @@ const etichettaGiorno=iso=>{const oggi=new Date();const d=new Date(iso+"T12:00:0
 const norm=s=>s.normalize("NFD").replace(/[̀-ͯ]/g,"").toLowerCase();
 
 /* ---------------- elenco partite ---------------- */
-function filtrate(ignoraLega){
+function filtrate(ignoraZona,ignoraLega){
  const P=(D&&D.partite)||[];const t=norm(cerca.trim());
  return P.filter(m=>(giorno==="TUTTI"||dataDi(m)===giorno)
-  &&(ignoraLega||lega==="ALL"||(lega==="PREF"?preferiti.has(m.lega):lega==="CUP"?COPPE.has(m.lega):m.lega===lega))
+  &&(ignoraZona||zona==="ALL"||(zona==="PREF"?preferiti.has(m.lega):m.zona===zona))
+  &&(ignoraLega||lega==="ALL"||m.lega===lega)
   &&(!t||norm(m.h+" "+m.a+" "+m.lega_nome).includes(t)));
 }
+const oggiIso=()=>{const d=new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")};
 function renderGiorni(){
  const P=(D&&D.partite)||[];const g=[...new Set(P.map(dataDi))].sort();
+ if(giorno===null){const o=oggiIso();giorno=g.includes(o)?o:(g.find(x=>x>o)||"TUTTI")}
  if(giorno!=="TUTTI"&&!g.includes(giorno))giorno="TUTTI";
  $("giorni").innerHTML=[["TUTTI","Tutti i giorni"],...g.map(x=>[x,etichettaGiorno(x)])].map(([k,n])=>`<button type="button" class="chip" data-g="${k}" aria-pressed="${giorno===k}">${esc(n.charAt(0).toUpperCase()+n.slice(1))}</button>`).join("");
 }
-let COPPE=new Set();
+const ORDINE_ZONE=["Italia","Europa","Inghilterra","Spagna","Germania","Francia","Portogallo","Olanda"];
 function renderChips(){
- const V=filtrate(true);const L=(D&&D.campionati)||[];COPPE=new Set(L.filter(c=>c.coppa).map(c=>c.codice));
- const n=c=>V.filter(m=>m.lega===c).length;
- const conPartite=L.filter(c=>n(c.codice)>0);
- const nCup=V.filter(m=>COPPE.has(m.lega)).length;
- if(lega!=="ALL"&&lega!=="PREF"&&!(lega==="CUP"&&nCup)&&!conPartite.some(c=>c.codice===lega))lega="ALL";
- const mk=(cod,nome,k)=>`<button type="button" class="chip" data-l="${cod}" aria-pressed="${lega===cod}">${esc(nome)}<small>${k}</small></button>`;
- const nPref=V.filter(m=>preferiti.has(m.lega)).length;
- $("chips").innerHTML=mk("ALL","Tutti",V.length)+(preferiti.size?mk("PREF","★ Preferiti",nPref):"")+(nCup?mk("CUP","🏆 Coppe",nCup):"")+conPartite.map(c=>mk(c.codice,(preferiti.has(c.codice)?"★ ":"")+c.nome,n(c.codice))).join("");
+ const L=(D&&D.campionati)||[];
+ const base=filtrate(true,true);
+ const zone=[...new Set(L.map(c=>c.zona))].filter(z=>base.some(m=>m.zona===z))
+  .sort((a,b)=>{const x=ORDINE_ZONE.indexOf(a),y=ORDINE_ZONE.indexOf(b);return (x<0?99:x)-(y<0?99:y)||a.localeCompare(b)});
+ const nPref=base.filter(m=>preferiti.has(m.lega)).length;
+ if(zona==="PREF"&&!nPref)zona="ALL";
+ if(zona!=="ALL"&&zona!=="PREF"&&!zone.includes(zona))zona="ALL";
+ const mk=(att,cod,nome,k,on)=>`<button type="button" class="chip" data-${att}="${esc(cod)}" aria-pressed="${on}">${esc(nome)}<small>${k}</small></button>`;
+ $("chips").innerHTML=mk("z","ALL","Tutte",base.length,zona==="ALL")+(preferiti.size&&nPref?mk("z","PREF","★ Preferiti",nPref,zona==="PREF"):"")
+  +zone.map(z=>mk("z",z,z,base.filter(m=>m.zona===z).length,zona===z)).join("");
+ const dentro=filtrate(false,true);
+ let comp=[];
+ if(zona!=="ALL"){comp=L.filter(c=>dentro.some(m=>m.lega===c.codice)).sort((a,b)=>(a.coppa?1:0)-(b.coppa?1:0));}
+ if(lega!=="ALL"&&!comp.some(c=>c.codice===lega))lega="ALL";
+ $("chips2").hidden=!comp.length;
+ $("chips2").innerHTML=comp.length?mk("l","ALL","Tutte",dentro.length,lega==="ALL")+comp.map(c=>mk("l",c.codice,(c.coppa?"🏆 ":"")+c.nome,dentro.filter(m=>m.lega===c.codice).length,lega===c.codice)).join(""):"";
 }
 function rigaPartita(m){
  const [a,x,b]=m.p;const mx=Math.max(a,x,b);
@@ -257,9 +270,9 @@ function rigaPartita(m){
  return `<button type="button" class="riga" data-id="${m.id}"><div class="ora">${ora(m)}</div><div class="sq"><b>${stemma(m.h,m.sh,18)}<span>${esc(m.h)}</span></b><b>${stemma(m.a,m.sa,18)}<span>${esc(m.a)}</span></b><small>${esc(m.lega_nome)}${statoTag(m)}</small></div>${pr}</button>`;
 }
 function renderLista(){
- const V=filtrate(false);
+ const V=filtrate(false,false);
  if(!D||!D.partite){ $("lista").innerHTML=`<div class="box">Sto caricando i pronostici…</div>`;return}
- if(!V.length){$("lista").innerHTML=`<div class="box"><p class="help">${D.partite.length?"Nessuna partita con questi filtri.":"Nessuna partita nei prossimi giorni: i dati si aggiornano da soli ogni 3 ore."}</p></div>`;return}
+ if(!V.length){$("lista").innerHTML=`<div class="box"><p class="help">${D.partite.length?"Nessuna partita con questi filtri.":"Nessuna partita nei prossimi giorni: i dati si aggiornano da soli ogni ora."}</p></div>`;return}
  let h="",ultimo=null;
  for(const m of V.slice(0,mostrate)){const g=dataDi(m);if(g!==ultimo){if(ultimo)h+="</div>";h+=`<h2 class="giorno">${esc(etichettaGiorno(g))}</h2><div class="lista">`;ultimo=g}h+=rigaPartita(m)}
  h+="</div>";
@@ -424,7 +437,8 @@ async function carica(){
  const hp=location.hash.match(/^#p=(\d+)/);if(hp&&aperta===null){history.replaceState(null,"",location.pathname);apri(Number(hp[1]))}
 }
 $("giorni").onclick=e=>{const b=e.target.closest(".chip");if(!b)return;giorno=b.dataset.g;mostrate=PAGINA;renderElenco()};
-$("chips").onclick=e=>{const b=e.target.closest(".chip");if(!b)return;lega=b.dataset.l;store.set("lega",lega);mostrate=PAGINA;renderElenco();b.scrollIntoView({inline:"nearest",block:"nearest"})};
+$("chips").onclick=e=>{const b=e.target.closest(".chip");if(!b)return;zona=b.dataset.z;lega="ALL";store.set("zona",zona);mostrate=PAGINA;renderElenco();document.querySelector('#chips .chip[aria-pressed="true"]')?.scrollIntoView({inline:"nearest",block:"nearest"})};
+$("chips2").onclick=e=>{const b=e.target.closest(".chip");if(!b)return;lega=b.dataset.l;mostrate=PAGINA;renderElenco();document.querySelector('#chips2 .chip[aria-pressed="true"]')?.scrollIntoView({inline:"nearest",block:"nearest"})};
 $("q").oninput=e=>{cerca=e.target.value;mostrate=PAGINA;renderChips();renderLista()};
 $("lista").onclick=e=>{if(e.target.id==="altre"){mostrate+=PAGINA;renderLista();return}const b=e.target.closest(".riga");if(b)apri(Number(b.dataset.id))};
 $("scheda").onclick=e=>{if(e.target.closest("#indietro"))chiudi();
@@ -432,7 +446,9 @@ $("scheda").onclick=e=>{if(e.target.closest("#indietro"))chiudi();
 $("sub").onclick=e=>{const b=e.target.closest("button");if(!b)return;sub=b.dataset.s;renderSched()};
 document.querySelector(".dock nav").onclick=e=>{const b=e.target.closest("button");if(!b)return;if(b.dataset.v==="partite"&&vista==="partite")chiudi();setVista(b.dataset.v)};
 $("upd").onclick=carica;
-document.addEventListener("visibilitychange",()=>{if(!document.hidden)carica()});
+document.addEventListener("visibilitychange",()=>{if(document.hidden){nascosta=Date.now();return}
+ if(nascosta&&Date.now()-nascosta>30*6e4){giorno=null;mostrate=PAGINA}   // riaperta dopo un po': si riparte da oggi
+ carica()});
 setInterval(()=>{if(!document.hidden)carica()},15*6e4);
 
 /* ---------------- app installabile ---------------- */
