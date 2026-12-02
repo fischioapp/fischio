@@ -55,6 +55,21 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--draw);outline-o
 .sub{display:flex;gap:8px;flex-wrap:wrap;margin-top:16px}
 /* elenco partite */
 .giorno{font-family:var(--disp);font-weight:500;font-size:.95rem;margin:24px 4px 10px;display:inline-block;background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent}
+
+.flag{width:22px;height:15px;border-radius:3px;flex:0 0 auto;box-shadow:0 0 0 1px rgba(255,255,255,.12)}
+.chip .flag{margin:0 7px -3px 0}
+details.comp{margin:0 0 22px;border:1px solid var(--line);border-radius:16px;background:var(--panel);overflow:hidden}
+details.comp>summary{display:flex;align-items:center;gap:10px;padding:14px 14px;cursor:pointer;list-style:none;font-family:var(--disp);font-weight:600;font-size:.98rem}
+@media(max-width:480px){details.comp .cz{display:none}}
+details.comp>summary::-webkit-details-marker{display:none}
+details.comp .cn{flex:1;min-width:0}
+details.comp .cz{color:var(--mute);font-weight:400;font-size:.78rem}
+details.comp .ck{min-width:26px;text-align:center;padding:2px 8px;border-radius:999px;background:var(--grad);color:#050507;font-size:.8rem;font-weight:700}
+details.comp .chev{width:18px;height:18px;fill:none;stroke:var(--mute);stroke-width:2;transition:transform .2s}
+details.comp[open] .chev{transform:rotate(180deg)}
+details.comp>.lista{padding:0 10px 12px}
+.giorno2{font-size:.82rem;color:var(--mute);margin:12px 4px 6px;font-weight:500}
+.vuota{padding:4px 6px 8px}
 .giorno::first-letter{text-transform:uppercase}
 .lista{display:flex;flex-direction:column;gap:8px}
 .riga{display:grid;grid-template-columns:46px 1fr auto;align-items:center;gap:10px;width:100%;text-align:left;border:1px solid var(--line);background:var(--panel);border-radius:16px;padding:12px}
@@ -243,24 +258,41 @@ function renderGiorni(){
  if(giorno!=="TUTTI"&&!g.includes(giorno))giorno="TUTTI";
  $("giorni").innerHTML=[["TUTTI","Tutti i giorni"],...g.map(x=>[x,etichettaGiorno(x)])].map(([k,n])=>`<button type="button" class="chip" data-g="${k}" aria-pressed="${giorno===k}">${esc(n.charAt(0).toUpperCase()+n.slice(1))}</button>`).join("");
 }
-const ORDINE_ZONE=["Italia","Europa","Inghilterra","Spagna","Germania","Francia","Portogallo","Olanda"];
+const ORDINE_ZONE=["Italia","Inghilterra","Spagna","Francia","Germania","Europa","Portogallo","Olanda","Scozia"];
+const ORDINE_COMP=["SA","PL","PD","FL1","BL1","CL","EL","ECL","CI","I2","FAC","EFL","CDR","SCE","DFB","CDF","SCI","PPL","DED","ELC"];
+const PRINCIPALI=["SA","PL","PD","FL1","BL1"];
+const rk=(arr,x)=>{const i=arr.indexOf(x);return i<0?999:i};
+const F=(bg,body)=>`<svg class="flag" viewBox="0 0 24 16" aria-hidden="true"><rect width="24" height="16" fill="${bg}"/>${body}</svg>`;
+const V3=(a,b,c)=>F(b,`<rect width="8" height="16" fill="${a}"/><rect x="16" width="8" height="16" fill="${c}"/>`);
+const H3=(a,b,c)=>F(b,`<rect width="24" height="5.4" fill="${a}"/><rect y="10.6" width="24" height="5.4" fill="${c}"/>`);
+const cross=(bg,fg,x=8)=>F(bg,`<rect x="${x-2}" width="4" height="16" fill="${fg}"/><rect y="6" width="24" height="4" fill="${fg}"/>`);
+const BANDIERE={
+ Italia:V3("#009246","#fff","#ce2b37"),Francia:V3("#0055a4","#fff","#ef4135"),Belgio:V3("#000","#fae042","#ed2939"),
+ Germania:H3("#000","#dd0000","#ffce00"),Olanda:H3("#ae1c28","#fff","#21468b"),Austria:H3("#ed2939","#fff","#ed2939"),
+ Spagna:F("#c60b1e",'<rect y="4" width="24" height="8" fill="#ffc400"/>'),
+ Inghilterra:F("#fff",'<rect x="10" width="4" height="16" fill="#ce1124"/><rect y="6" width="24" height="4" fill="#ce1124"/>'),
+ Scozia:F("#005eb8",'<path d="M0 0 24 16M24 0 0 16" stroke="#fff" stroke-width="3"/>'),
+ Danimarca:cross("#c8102e","#fff"),Svizzera:F("#da291c",'<rect x="10" y="3" width="4" height="10" fill="#fff"/><rect x="7" y="6" width="10" height="4" fill="#fff"/>'),
+ Portogallo:F("#ff0000",'<rect width="9.6" height="16" fill="#006600"/><circle cx="9.6" cy="8" r="3" fill="#ffcc00"/>'),
+ Brasile:F("#009c3b",'<path d="M12 2 22 8 12 14 2 8Z" fill="#ffdf00"/><circle cx="12" cy="8" r="3.2" fill="#002776"/>'),
+ Turchia:F("#e30a17",'<circle cx="9" cy="8" r="4" fill="#fff"/><circle cx="10.2" cy="8" r="3.2" fill="#e30a17"/><circle cx="13.5" cy="8" r="1.2" fill="#fff"/>'),
+ Grecia:F("#0d5eaf",'<path d="M0 3.5h24M0 9h24M0 14.5h24" stroke="#fff" stroke-width="1.8"/><rect width="9" height="9" fill="#0d5eaf"/><path d="M4.5 0v9M0 4.5h9" stroke="#fff" stroke-width="1.8"/>'),
+ Europa:F("#003399",[...Array(12)].map((_,i)=>`<circle cx="${(12+5*Math.sin(i*Math.PI/6)).toFixed(1)}" cy="${(8-5*Math.cos(i*Math.PI/6)).toFixed(1)}" r=".9" fill="#fc0"/>`).join(""))
+};
+const bandiera=z=>BANDIERE[z]||F("#3a3a46",'<circle cx="12" cy="8" r="5" fill="none" stroke="#9a9aa8" stroke-width="1.2"/><path d="M7 8h10M12 3c-3 3-3 7 0 10M12 3c3 3 3 7 0 10" stroke="#9a9aa8" fill="none"/>');
+let aperte=store.get("aperte",{});
 function renderChips(){
+ $("chips2").hidden=true;
  const L=(D&&D.campionati)||[];
  const base=filtrate(true,true);
  const zone=[...new Set(L.map(c=>c.zona))].filter(z=>base.some(m=>m.zona===z))
-  .sort((a,b)=>{const x=ORDINE_ZONE.indexOf(a),y=ORDINE_ZONE.indexOf(b);return (x<0?99:x)-(y<0?99:y)||a.localeCompare(b)});
+  .sort((a,b)=>rk(ORDINE_ZONE,a)-rk(ORDINE_ZONE,b)||a.localeCompare(b));
  const nPref=base.filter(m=>preferiti.has(m.lega)).length;
  if(zona==="PREF"&&!nPref)zona="ALL";
  if(zona!=="ALL"&&zona!=="PREF"&&!zone.includes(zona))zona="ALL";
- const mk=(att,cod,nome,k,on)=>`<button type="button" class="chip" data-${att}="${esc(cod)}" aria-pressed="${on}">${esc(nome)}<small>${k}</small></button>`;
- $("chips").innerHTML=mk("z","ALL","Tutte",base.length,zona==="ALL")+(preferiti.size&&nPref?mk("z","PREF","★ Preferiti",nPref,zona==="PREF"):"")
-  +zone.map(z=>mk("z",z,z,base.filter(m=>m.zona===z).length,zona===z)).join("");
- const dentro=filtrate(false,true);
- let comp=[];
- if(zona!=="ALL"){comp=L.filter(c=>dentro.some(m=>m.lega===c.codice)).sort((a,b)=>(a.coppa?1:0)-(b.coppa?1:0));}
- if(lega!=="ALL"&&!comp.some(c=>c.codice===lega))lega="ALL";
- $("chips2").hidden=!comp.length;
- $("chips2").innerHTML=comp.length?mk("l","ALL","Tutte",dentro.length,lega==="ALL")+comp.map(c=>mk("l",c.codice,(c.coppa?"🏆 ":"")+c.nome,dentro.filter(m=>m.lega===c.codice).length,lega===c.codice)).join(""):"";
+ const mk=(z,nome,k,on,ic)=>`<button type="button" class="chip" data-z="${esc(z)}" aria-pressed="${on}">${ic||""}${esc(nome)}<small>${k}</small></button>`;
+ $("chips").innerHTML=mk("ALL","Tutte",base.length,zona==="ALL")+(preferiti.size&&nPref?mk("PREF","★ Preferiti",nPref,zona==="PREF"):"")
+  +zone.map(z=>mk(z,z,base.filter(m=>m.zona===z).length,zona===z,bandiera(z))).join("");
 }
 function rigaPartita(m){
  const [a,x,b]=m.p;const mx=Math.max(a,x,b);
@@ -270,13 +302,22 @@ function rigaPartita(m){
  return `<button type="button" class="riga" data-id="${m.id}"><div class="ora">${ora(m)}</div><div class="sq"><b>${stemma(m.h,m.sh,18)}<span>${esc(m.h)}</span></b><b>${stemma(m.a,m.sa,18)}<span>${esc(m.a)}</span></b><small>${esc(m.lega_nome)}${statoTag(m)}</small></div>${pr}</button>`;
 }
 function renderLista(){
- const V=filtrate(false,false);
  if(!D||!D.partite){ $("lista").innerHTML=`<div class="box">Sto caricando i pronostici…</div>`;return}
- if(!V.length){$("lista").innerHTML=`<div class="box"><p class="help">${D.partite.length?"Nessuna partita con questi filtri.":"Nessuna partita nei prossimi giorni: i dati si aggiornano da soli ogni ora."}</p></div>`;return}
- let h="",ultimo=null;
- for(const m of V.slice(0,mostrate)){const g=dataDi(m);if(g!==ultimo){if(ultimo)h+="</div>";h+=`<h2 class="giorno">${esc(etichettaGiorno(g))}</h2><div class="lista">`;ultimo=g}h+=rigaPartita(m)}
- h+="</div>";
- if(V.length>mostrate)h+=`<button type="button" class="altre" id="altre">Mostra altre ${V.length-mostrate} partite</button>`;
+ const V=filtrate(false,true);const L=(D.campionati||[]);const cercando=!!cerca.trim();
+ const per={};for(const m of V)(per[m.lega]=per[m.lega]||[]).push(m);
+ const vis=L.filter(c=>per[c.codice]||(!cercando&&PRINCIPALI.includes(c.codice)&&(zona==="ALL"||zona===c.zona)))
+  .sort((x,y)=>rk(ORDINE_COMP,x.codice)-rk(ORDINE_COMP,y.codice)||rk(ORDINE_ZONE,x.zona)-rk(ORDINE_ZONE,y.zona)||(x.coppa?1:0)-(y.coppa?1:0)||x.nome.localeCompare(y.nome));
+ if(!vis.length||(!V.length&&!D.partite.length)){$("lista").innerHTML=`<div class="box"><p class="help">${D.partite.length?"Nessuna partita con questi filtri.":"Nessuna partita nei prossimi giorni: i dati si aggiornano da soli ogni ora."}</p></div>`;return}
+ let h="";
+ for(const c of vis){
+  const ms=(per[c.codice]||[]).sort((x,y)=>x.ts.localeCompare(y.ts));
+  const def=ms.length&&(PRINCIPALI.includes(c.codice)||["CL","EL","ECL"].includes(c.codice)||cercando);
+  const open=ms.length&&(c.codice in aperte?aperte[c.codice]:def);
+  let corpo="",ult=null;
+  for(const m of ms){if(giorno==="TUTTI"&&dataDi(m)!==ult){ult=dataDi(m);corpo+=`<h3 class="giorno2">${esc(etichettaGiorno(ult))}</h3>`}corpo+=rigaPartita(m)}
+  if(!ms.length)corpo=`<p class="help vuota">Nessuna partita in questo giorno.</p>`;
+  h+=`<details class="comp" data-c="${esc(c.codice)}"${open?" open":""}><summary>${bandiera(c.zona)}<span class="cn">${c.coppa?"🏆 ":""}${esc(c.nome)}</span><span class="cz">${esc(c.zona)}</span><span class="ck">${ms.length}</span><svg class="chev" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></summary><div class="lista">${corpo}</div></details>`;
+ }
  $("lista").innerHTML=h;
 }
 function renderElenco(){renderGiorni();renderChips();renderLista()}
@@ -437,6 +478,7 @@ async function carica(){
  const hp=location.hash.match(/^#p=(\d+)/);if(hp&&aperta===null){history.replaceState(null,"",location.pathname);apri(Number(hp[1]))}
 }
 $("giorni").onclick=e=>{const b=e.target.closest(".chip");if(!b)return;giorno=b.dataset.g;mostrate=PAGINA;renderElenco()};
+$("lista").addEventListener("toggle",e=>{const d=e.target;if(d.dataset&&d.dataset.c){aperte[d.dataset.c]=d.open;store.set("aperte",aperte)}},true);
 $("chips").onclick=e=>{const b=e.target.closest(".chip");if(!b)return;zona=b.dataset.z;lega="ALL";store.set("zona",zona);mostrate=PAGINA;renderElenco();document.querySelector('#chips .chip[aria-pressed="true"]')?.scrollIntoView({inline:"nearest",block:"nearest"})};
 $("chips2").onclick=e=>{const b=e.target.closest(".chip");if(!b)return;lega=b.dataset.l;mostrate=PAGINA;renderElenco();document.querySelector('#chips2 .chip[aria-pressed="true"]')?.scrollIntoView({inline:"nearest",block:"nearest"})};
 $("q").oninput=e=>{cerca=e.target.value;mostrate=PAGINA;renderChips();renderLista()};
