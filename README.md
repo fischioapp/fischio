@@ -60,3 +60,5 @@ Nel backtest su oltre 4.000 partite (stagione 2025/26) il modello indovina l'esi
 (bookmaker: 52-53%) e circa 7 volte su 10 quando dà una favorita al 60% o più. Puntare dove il modello
 "batte" la quota del bookmaker avrebbe fatto **perdere** circa il 17%: per questo l'app non propone più le
 "giocate di valore". Le percentuali sono stime, non certezze. Gioca responsabilmente.
+
+<!-- rebuild 1796211902 -->
