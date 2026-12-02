@@ -67,6 +67,10 @@ details.comp .cz{color:var(--mute);font-weight:400;font-size:.78rem}
 details.comp .ck{min-width:26px;text-align:center;padding:2px 8px;border-radius:999px;background:var(--grad);color:#050507;font-size:.8rem;font-weight:700}
 details.comp .chev{width:18px;height:18px;fill:none;stroke:var(--mute);stroke-width:2;transition:transform .2s}
 details.comp[open] .chev{transform:rotate(180deg)}
+details.acc{margin:14px 0 0}
+details.acc>.corpo{padding:0 16px 16px}
+details.acc>summary{font-size:1.02rem}
+details.acc .help{margin-top:0}
 details.comp>.lista{padding:0 10px 12px}
 .giorno2{font-size:.82rem;color:var(--mute);margin:12px 4px 6px;font-weight:500}
 .vuota{padding:4px 6px 8px}
@@ -89,8 +93,8 @@ details.comp>.lista{padding:0 10px 12px}
 .tag.live{background:var(--home);color:#fff}
 .altre{width:100%;margin-top:10px;padding:11px;border-radius:14px;border:1px dashed var(--line);color:var(--mute)}
 /* stemmi */
-.stemma{flex:0 0 auto;width:var(--s,20px);height:var(--s,20px);display:inline-grid;place-items:center;border-radius:50%;object-fit:contain}
-img.stemma{background:rgba(255,255,255,.92);padding:calc(var(--s,20px)*.12)}
+.stemma{box-sizing:border-box;flex:0 0 auto;width:var(--s,20px);height:var(--s,20px);display:inline-grid;place-items:center;border-radius:50%;object-fit:contain}
+img.stemma{background:#fff;padding:calc(var(--s,20px)*.2);object-fit:contain}
 span.stemma{color:#fff;font-family:var(--disp);font-weight:800;font-size:calc(var(--s,20px)*.36);line-height:1;background:conic-gradient(from 200deg,hsl(var(--h,350) 90% 62%),hsl(calc(var(--h,350) + 55) 90% 55%),hsl(var(--h,350) 90% 62%))}
 .team img.stemma,.team span.stemma{box-shadow:0 10px 30px -8px rgba(255,93,115,.5)}
 /* scheda partita */
@@ -329,6 +333,7 @@ function pick(v){
  return `<div class="pick"><b>${esc(v.m)}</b><span class="pp">${pc(v.p)}</span><small>${ex}</small></div>`;
 }
 function comboRow(c){return `<div class="pick"><b><span class="dot" style="background:${LEV[c.livello]||"var(--mute)"}"></span>${esc(c.livello)}: ${c.legs.map(esc).join(" + ")}</b><span class="pp">${pc(c.p)}</span><small>quota minima ${q2(c.qmin)}</small></div>`}
+const acc=(t,corpo,aperto,n)=>`<details class="comp acc"${aperto?" open":""}><summary><span class="cn">${t}</span>${n!=null?`<span class="ck">${n}</span>`:""}<svg class="chev" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></summary><div class="corpo">${corpo}</div></details>`;
 function apri(id,storia=true){
  const m=((D&&D.partite)||[]).find(x=>x.id===id);if(!m)return;
  aperta=id;if(storia)history.pushState({p:id},"");
@@ -344,22 +349,24 @@ function apri(id,storia=true){
  ${m.q_mercato?`<p class="mercato">Per i bookmaker ${m.q_mercato[0]}%, ${m.q_mercato[1]}% e ${m.q_mercato[2]}%${m.quote&&m.quote["1"]?`, con quote medie ${q2(m.quote["1"])}, ${q2(m.quote["X"])} e ${q2(m.quote["2"])}`:""}</p>`:""}
  <div class="azioni"><button type="button" class="segui" id="segui" aria-pressed="${segui}">${segui?"★ Segui già "+esc(m.lega_nome):"☆ Segui "+esc(m.lega_nome)}</button></div></section>`;
  const righeStat=l=>l.map(([n,u,v,d])=>{const f=x=>d==="%"?Math.round(x)+"%":d===0?Math.round(x).toLocaleString("it-IT"):n1(x);const t=(u+v)||1;return `<div class="row"><div class="lab"><span>${f(u)}</span><span>${esc(n)}</span><span>${f(v)}</span></div><div class="duo"><div><i data-w="${u/t*100}"></i></div><div><i data-w="${v/t*100}"></i></div></div></div>`}).join("");
- const statBox=m.s_reali?`<h2>Statistiche della partita</h2>${righeStat(m.s_reali)}`:`<h2>Statistiche attese</h2>${m.s&&m.s.length>1?`<p class="help" style="margin-bottom:14px">Medie delle ultime partite: quello che ogni squadra fa, incrociato con quello che l'altra concede.</p>`:""}${righeStat(m.s||[])}`;
- h+=`<div class="grid"><section class="box">${statBox}</section>
- <aside class="box"><h2>Meteo allo stadio</h2>${m.wx&&m.wx.Temperatura?`<div class="wx">${Object.entries(m.wx).map(([k,v])=>`<div>${esc(v)}<small>${esc(k)}</small></div>`).join("")}</div>`:`<p class="help" style="margin-bottom:20px">Previsioni non ancora disponibili per questo stadio.</p>`}<h2>Cosa pesa nel modello</h2><ul>${m.f.map(t=>`<li>${esc(t)}</li>`).join("")}</ul></aside></div>`;
+ const titoloStat=m.s_reali?"Statistiche della partita":"Statistiche attese";
+ const bodyStat=(!m.s_reali&&m.s&&m.s.length>1?`<p class="help" style="margin-bottom:14px">Medie delle ultime partite: quello che ogni squadra fa, incrociato con quello che l'altra concede.</p>`:"")+righeStat(m.s_reali||m.s||[]);
+ const bodyMeteo=(m.wx&&m.wx.Temperatura?`<div class="wx">${Object.entries(m.wx).map(([k,v])=>`<div>${esc(v)}<small>${esc(k)}</small></div>`).join("")}</div>`:`<p class="help" style="margin-bottom:20px">Previsioni non ancora disponibili per questo stadio.</p>`)+`<h3 style="margin-top:14px">Cosa pesa nel modello</h3><ul>${m.f.map(t=>`<li>${esc(t)}</li>`).join("")}</ul>`;
  if(m.consigli){const c=m.consigli;
-  h+=`<section class="box"><h2>Cosa giocare</h2><p class="help">Quota minima: sotto questa quota il modello non vede convenienza.</p><div class="cols"><div><h3>Singole più solide</h3>${c.singole&&c.singole.length?c.singole.map(pick).join(""):"<p class='help'>Nessuna selezione abbastanza chiara.</p>"}</div><div><h3>MyCombo (stessa partita)</h3>${c.mycombo&&c.mycombo.length?c.mycombo.map(comboRow).join(""):"<p class='help'>Nessuna combinazione adatta.</p>"}</div></div>`;
+  let g=`<p class="help">Quota minima: sotto questa quota il modello non vede convenienza.</p><div class="cols"><div><h3>Singole più solide</h3>${c.singole&&c.singole.length?c.singole.map(pick).join(""):"<p class='help'>Nessuna selezione abbastanza chiara.</p>"}</div><div><h3>MyCombo (stessa partita)</h3>${c.mycombo&&c.mycombo.length?c.mycombo.map(comboRow).join(""):"<p class='help'>Nessuna combinazione adatta.</p>"}</div></div>`;
   const ms=c.mercati_speciali;
   if(ms&&(ms.tiri_porta.length||ms.ammonizioni_extra.length)){
    const blocco=l=>l.map(v=>`<div class="pick"><b>${esc(v.m)}</b><span class="pp">${pc(v.p)}</span><small>quota minima ${q2(v.qmin)}</small></div>`).join("")||"<p class='help'>Nessuna selezione.</p>";
-   h+=`<div class="cols" style="margin-top:14px"><div><h3>Tiri in porta</h3>${blocco(ms.tiri_porta)}</div><div><h3>Ammonizioni</h3>${blocco(ms.ammonizioni_extra)}</div></div>`;
+   g+=`<div class="cols" style="margin-top:14px"><div><h3>Tiri in porta</h3>${blocco(ms.tiri_porta)}</div><div><h3>Ammonizioni</h3>${blocco(ms.ammonizioni_extra)}</div></div>`;
   }
   const marc=c.marcatori;
-  if(marc){h+=`<div style="margin-top:14px"><h3>Gol per squadra</h3><div class="cols">${[marc.casa,marc.ospite].map(sq=>`<div class="pick"><b>${esc(sq.squadra)}</b><span class="pp">${n1(sq.gol_attesi)} gol attesi</span><small>almeno 1 gol: ${pc(sq.almeno_1)}, almeno 2 gol: ${pc(sq.almeno_2)}</small></div>`).join("")}</div></div>`}
-  h+=`</section>`;
- }else if(m.stato==="programmata"){h+=`<section class="box"><p class="help">Consigli non disponibili per questa partita.</p></section>`}
- else{h+=`<section class="box"><p class="help">Partita già iniziata o finita: i consigli sono disponibili solo prima del fischio d'inizio.</p></section>`}
+  if(marc){g+=`<div style="margin-top:14px"><h3>Gol per squadra</h3><div class="cols">${[marc.casa,marc.ospite].map(sq=>`<div class="pick"><b>${esc(sq.squadra)}</b><span class="pp">${n1(sq.gol_attesi)} gol attesi</span><small>almeno 1 gol: ${pc(sq.almeno_1)}, almeno 2 gol: ${pc(sq.almeno_2)}</small></div>`).join("")}</div></div>`}
+  h+=acc("Cosa giocare",g,true);
+ }else if(m.stato==="programmata"){h+=acc("Cosa giocare",`<p class="help">Consigli non disponibili per questa partita.</p>`,true)}
+ else{h+=acc("Cosa giocare",`<p class="help">Partita già iniziata o finita: i consigli sono disponibili solo prima del fischio d'inizio.</p>`,true)}
  if(m.giocatori)h+=sezGiocatori(m);
+ else if(m.stato==="programmata")h+=acc("Giocatori",`<p class="help">Per questa partita non ho ancora abbastanza dati sui singoli giocatori delle due squadre (servono almeno 3 partite recenti con statistiche).</p>`,false);
+ h+=acc(titoloStat,bodyStat,true)+acc("Meteo e modello",bodyMeteo,false);
  $("scheda").innerHTML=h;
  count($("p1"),a);count($("px"),x);count($("p2"),b);
  requestAnimationFrame(()=>requestAnimationFrame(()=>{const bar=$("bar");if(bar)[...bar.children].forEach((e,i)=>e.style.flexBasis=m.p[i]+"%");document.querySelectorAll(".duo i").forEach(e=>e.style.width=e.dataset.w+"%")}));
@@ -369,9 +376,9 @@ function sezGiocatori(m){
  const G=m.giocatori;
  const tabT=(sq,l)=>`<div><h3>${esc(sq)}</h3><div class="tabwrap"><table class="gioc"><thead><tr><th>Giocatore</th><th class="num">1+ in porta</th><th class="num">2+</th><th class="num">quota min</th></tr></thead><tbody>${l.map(g=>`<tr><td>${esc(g.n)}<small>${RUOLI[g.r]||""}, ~${g.min}' a partita, ${g.sot_tot} ${g.sot_tot===1?"tiro":"tiri"} in porta in ${g.min_tot}'</small></td><td class="num"><b>${pc(g.tip1)}</b></td><td class="num">${pc(g.tip2)}</td><td class="num">${q2(qm(g.tip1))}</td></tr>`).join("")}</tbody></table></div></div>`;
  const tabG=(sq,l)=>`<div><h3>${esc(sq)}</h3><div class="tabwrap"><table class="gioc"><thead><tr><th>Giocatore</th><th class="num">ammonito</th><th class="num">quota min</th></tr></thead><tbody>${l.map(g=>`<tr><td>${esc(g.n)}<small>${RUOLI[g.r]||""}, ${g.gialli_tot} ${g.gialli_tot===1?"giallo":"gialli"} in ${g.min_tot}'</small></td><td class="num"><b>${pc(g.amm)}</b></td><td class="num">${q2(qm(g.amm))}</td></tr>`).join("")}</tbody></table></div></div>`;
- return `<section class="box"><h2>Giocatori</h2><p class="help">Dati reali partita per partita (ultime 10 gare della squadra), con percentuali corrette sui risultati veri delle settimane passate. I probabili in campo e i minuti vengono dalle ultime 5 partite: le formazioni ufficiali escono un'ora prima. Se il giocatore non gioca, di solito la giocata viene annullata.</p>
- <h3 style="margin-top:14px">Tiri in porta</h3><div class="cols">${tabT(m.h,G.casa.tiri)}${tabT(m.a,G.ospite.tiri)}</div>
- <h3 style="margin-top:18px">Ammonizioni</h3><p class="help">Il cartellino del singolo giocatore si prevede male: dipende soprattutto da arbitro e andamento della partita. Per questo le percentuali restano basse e vicine tra loro; gioca solo se la quota è ben sopra la minima.</p><div class="cols">${tabG(m.h,G.casa.gialli)}${tabG(m.a,G.ospite.gialli)}</div></section>`;
+ const t1=`<p class="help">Dati reali partita per partita (ultime 10 gare della squadra), con percentuali corrette sui risultati veri delle settimane passate. I probabili in campo e i minuti vengono dalle ultime 5 partite: le formazioni ufficiali escono un'ora prima. Se il giocatore non gioca, di solito la giocata viene annullata.</p><div class="cols">${tabT(m.h,G.casa.tiri)}${tabT(m.a,G.ospite.tiri)}</div>`;
+ const t2=`<p class="help">Il cartellino del singolo giocatore si prevede male: dipende soprattutto da arbitro e andamento della partita. Per questo le percentuali restano basse e vicine tra loro; gioca solo se la quota è ben sopra la minima. La quota minima non è il prezzo del bookmaker: è la quota sotto la quale il giocatore non conviene. Se il bookmaker ti dà di meno, lascia stare.</p><div class="cols">${tabG(m.h,G.casa.gialli)}${tabG(m.a,G.ospite.gialli)}</div>`;
+ return acc("Giocatori: tiri in porta",t1,false)+acc("Giocatori: ammonizioni",t2,false);
 }
 const qm=p=>1/Math.max(p,.01)*1.08;
 function chiudi(storia=true){if(aperta===null)return;aperta=null;$("scheda").hidden=true;$("elenco").hidden=false;if(storia&&history.state&&history.state.p)history.back();renderElenco()}

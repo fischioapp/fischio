@@ -37,7 +37,8 @@ COMPETIZIONI = {"SA": "ita.1", "PL": "eng.1", "PD": "esp.1", "BL1": "ger.1", "FL
                 "CI": "ita.coppa_italia", "SCI": "ita.super_cup", "FAC": "eng.fa", "EFL": "eng.league_cup",
                 "CDR": "esp.copa_del_rey", "SCE": "esp.super_cup", "DFB": "ger.dfb_pokal",
                 "CDF": "fra.coupe_de_france", "KNV": "ned.cup", "TDP": "por.taca.portugal",
-                "SFA": "sco.tennents"}
+                "SFA": "sco.tennents",
+                "I2": "ita.2", "SP2": "esp.2", "D2": "ger.2", "F2": "fra.2", "E2": "eng.3", "E3": "eng.4", "SC1": "sco.2"}
 # da dove si impara: tutte le competizioni sopra (le partite di coppa contano per le squadre)
 STORICO = sorted(set(COMPETIZIONI.values()))
 VERSIONE_DB = 2            # cambia quando cambia cosa si salva: lo storico si riscarica
