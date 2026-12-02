@@ -494,7 +494,9 @@ function costruisciMultipla(pool,Q,seed,mix){
  const w=c.map(x=>Math.pow(x.p*x.r,3)*(x.fam==="combo"||x.fam==="mg_sq"?2.5:1));
  const best=[];
  for(let t=0;t<2500;t++){
-  const ord=c.map((x,i)=>[-Math.log(R()+1e-9)/w[i],x]).sort((a,b)=>a[0]-b[0]);
+  const ord=[];let peggio=Infinity;  // solo le 40 selezioni con chiave più bassa: basta per costruire una multipla
+  for(let i=0;i<c.length;i++){const k=-Math.log(R()+1e-9)/w[i];if(ord.length>=40&&k>=peggio)continue;
+   let j=ord.length;while(j>0&&ord[j-1][0]>k)j--;ord.splice(j,0,[k,c[i]]);if(ord.length>40)ord.pop();peggio=ord.length>=40?ord[39][0]:Infinity}
   const sel=[];let lq=0;
   for(const [,x] of ord){if(lq>=lo)break;const l=Math.log(x.quota);if(lq+l>hi)continue;if(!ammesso(sel,x,cap))continue;sel.push(x);lq+=l;if(sel.length>=10)break}
   if(lq<lo||lq>hi||sel.length<minLeg)continue;
