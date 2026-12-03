@@ -1,5 +1,5 @@
 // Service worker: l'app si apre anche senza rete, mostrando gli ultimi dati scaricati.
-const VERSIONE = "fischio-v27";
+const VERSIONE = "fischio-v28";
 const GUSCIO = ["./", "index.html", "manifest.webmanifest", "icone/icona-192.png", "icone/icona-512.png"];
 
 self.addEventListener("install", e => {
@@ -15,6 +15,7 @@ self.addEventListener("activate", e => {
 self.addEventListener("fetch", e => {
   const url = new URL(e.request.url);
   if (e.request.method !== "GET") return;
+  if (url.origin !== location.origin) return;   // richieste a siti esterni (risultati in diretta): mai dalla copia salvata
   // dati e pagina: prima la rete (dati freschi), se manca la rete la copia salvata
   if (url.pathname.endsWith(".json") || e.request.mode === "navigate") {
     e.respondWith(fetch(e.request).then(r => {

@@ -97,6 +97,7 @@ details.comp>.lista{padding:0 10px 12px}
 .riga .ris{font-family:var(--disp);font-weight:800;font-size:1.05rem;padding:6px 10px;border-radius:10px;background:var(--grad);color:#050507;white-space:nowrap}
 .tag{display:inline-block;font-size:.68rem;font-weight:700;padding:1px 7px;border-radius:99px;background:var(--soft);color:var(--mute);margin-left:6px;vertical-align:1px}
 .tag.live{background:var(--home);color:#fff}
+.stato.old{color:var(--ko)}
 .altre{width:100%;margin-top:10px;padding:11px;border-radius:14px;border:1px dashed var(--line);color:var(--mute)}
 /* stemmi */
 .stemma{box-sizing:border-box;flex:0 0 auto;width:var(--s,20px);height:var(--s,20px);display:inline-grid;place-items:center;border-radius:50%;object-fit:contain}
@@ -249,7 +250,7 @@ const tinta=n=>{let x=0;for(const c of n)x=(x*31+c.charCodeAt(0))%360;return x};
 const stemma=(n,url,s=20)=>url?`<img class="stemma" style="--s:${s}px" src="${esc(url)}" alt="" loading="lazy" onerror="this.outerHTML='<span class=&quot;stemma&quot; style=&quot;--s:${s}px;--h:${tinta(n)}&quot;>${sigla(n)}</span>'">`:`<span class="stemma" style="--s:${s}px;--h:${tinta(n)}" aria-hidden="true">${sigla(n)}</span>`;
 const count=(el,to)=>{if(!el)return;if(matchMedia("(prefers-reduced-motion:reduce)").matches){el.textContent=to;return}
  const t0=performance.now();const st=()=>{const k=Math.min(1,(performance.now()-t0)/700);el.textContent=Math.round(to*(1-Math.pow(1-k,3)));if(k<1)requestAnimationFrame(st)};st()};
-const statoTag=m=>m.stato==="in_corso"?'<span class="tag live">In corso</span>':m.stato==="finita"?'<span class="tag">Finale</span>':"";
+const statoTag=m=>m.stato==="in_corso"?'<span class="tag live">In corso'+(m.min?" "+esc(m.min):"")+'</span>':m.stato==="finita"?'<span class="tag">Finale</span>':"";
 const dataDi=m=>m.ts.slice(0,10);
 const ora=m=>m.ts.slice(11,16);
 const etichettaGiorno=iso=>{const oggi=new Date();const d=new Date(iso+"T12:00:00");const diff=Math.round((d-new Date(oggi.toDateString()+" 12:00"))/864e5);
@@ -425,13 +426,13 @@ function contraddice(k1,k2){
  return gu(a,b)||gu(b,a);
 }
 function conflitti(A,B){const o=[];for(const x of A)for(const y of B)if(x.id!=null&&x.id===y.id&&x.key!==y.key&&contraddice(x.key,y.key))o.push([x,y]);return o}
-function compatibileConAltre(b,out){ // una partita già usata in un'altra multipla deve avere lo stesso esito, e le partite in comune sono poche
+function compatibileConAltre(b,out){ // stessa partita in più multiple: esiti diversi (tipo diverso) ma mai opposti
  for(const o of out){
-  const ca=new Map(o.legs.map(l=>[l.id+"|"+l.gr,l]));
-  for(const l of b.legs){const m=ca.get(l.id+"|"+l.gr);if(m&&m.key!==l.key)return false}
-  const ids=new Set(o.legs.map(l=>l.id));
-  const shared=new Set(b.legs.filter(l=>ids.has(l.id)).map(l=>l.id)).size;
-  if(shared>Math.max(1,Math.floor(Math.min(o.legs.length,b.legs.length)/3)))return false;
+  for(const l of b.legs)for(const m of o.legs){
+   if(l.id!==m.id||l.gr!==m.gr)continue;
+   if(l.gr==="m"){if(l.fam===m.fam||l.key===m.key)return false}
+   else if(l.key===m.key)return false;
+  }
   if(conflitti(o.legs,b.legs).length)return false;
  }
  return true;
@@ -440,7 +441,7 @@ function escludiContraddizioni(P){ // le nuove schedine non contraddicono quelle
  const ora=Date.now(),sv=[];
  salvate.forEach(sc=>sc.legs.forEach(l=>{if(l.id!=null&&new Date(l.ts).getTime()>ora)sv.push(l)}));
  if(!sv.length)return {P,n:0};
- const ok=P.filter(x=>!sv.some(l=>l.id===x.id&&l.key!==x.key&&contraddice(l.key,x.key)));
+ const ok=P.filter(x=>!sv.some(l=>l.id===x.id&&(l.key===x.key||(x.gr==="m"&&famDi(l.key)===x.fam)||contraddice(l.key,x.key))));
  return {P:ok,n:P.length-ok.length};
 }
 const sigDi=(tipo,legs)=>String(hashStr(tipo+legs.map(l=>l.id+"|"+l.key).join(",")));
@@ -459,7 +460,7 @@ function salvaTicket(tipo,i){
 }
 function vistaSalvate(){
  const ora=Date.now();
- let h=`<p class="help" style="margin-top:16px">Qui restano le schedine che hai salvato, identiche a come le hai viste: non cambiano quando i dati si aggiornano. Le nuove multiple non contraddicono mai queste. Per toglierne una, usa Rimuovi.</p>`;
+ let h=`<p class="help" style="margin-top:16px">Qui restano le schedine che hai salvato, identiche a come le hai viste: non cambiano quando i dati si aggiornano. Le nuove multiple non contraddicono mai queste e non ripetono lo stesso tipo di esito sulla stessa partita. Per toglierne una, usa Rimuovi.</p>`;
  if(!salvate.length)return h+vuoto("Non hai ancora salvato nessuna schedina. Usa il tasto Salva su una multipla, una scalata o una MyCombo.");
  const avv=[],viv=salvate.map(sc=>({sc,legs:sc.legs.filter(l=>new Date(l.ts).getTime()>ora)}));
  for(let a=0;a<viv.length;a++)for(let b=a+1;b<viv.length;b++)
@@ -637,7 +638,7 @@ function vistaMultiple(){
  ${riga("Quota totale","q",smul,QU.map(x=>[x,"x"+x]),QU.includes(Number(smul.q))?smul.q:"")}
  <div class="ctl"><span>Oppure scrivila</span><input type="number" id="qcustom" min="1.5" max="500" step="0.5" value="${smul.q}" aria-label="Quota totale desiderata"></div>
  ${riga("Selezioni","mix",smul,MIXOPT,smul.mix)}</div>`;
- h+=`<div class="ctl"><span>Multiple</span><button type="button" class="btn" id="rigenera">Rigenera</button></div><p class="help">Le multiple restano queste finché non premi Rigenera o inizia una delle partite: puoi cambiare giorno o quota e tornare, le ritrovi uguali. Se la stessa partita compare in più multiple ha sempre lo stesso esito.${escl?` Ho escluso ${escl} selezioni che contraddicono le schedine che hai salvato.`:""}</p>`;
+ h+=`<div class="ctl"><span>Multiple</span><button type="button" class="btn" id="rigenera">Rigenera</button></div><p class="help">Le multiple restano queste finché non premi Rigenera o inizia una delle partite: puoi cambiare giorno o quota e tornare, le ritrovi uguali. Se la stessa partita compare in più multiple, ogni volta ha un esito di tipo diverso ma coerente con gli altri (per esempio Gol in una, multigol della squadra di casa in un'altra, mai Gol e NoGol).${escl?` Ho escluso ${escl} selezioni che contraddicono o ripetono quelle delle schedine che hai salvato.`:""}</p>`;
  const R=multipleStabili(pg,g);ULT.mul=R;
  if(!R.length)return h+vuoto(`Per ${g==="TUTTI"?"questi giorni":"questo giorno"} non riesco a comporre una multipla vicina a quota ${q2(Number(smul.q))} con le partite disponibili. Prova un altro giorno, una quota più bassa o più tipi di selezione.`);
  h+=`<div class="tickets">${R.map((r,i)=>ticket(`Multipla ${i+1}: quota ~${q2(r.q)}`,`${r.legs.length} selezioni`,r.legs.map(gambaQ).join(""),`<span>Probabilità: <b>${pc(r.p)}</b></span><span>Gioca solo se la quota totale è almeno <b>${q2(r.qmin)}</b></span><span>Puntata <input type="number" class="stake" min="1" step="1" value="${puntata}" aria-label="Puntata in euro"> € vince ~<b>${(puntata*r.q).toFixed(2).replace(".",",")} €</b></span>${btnSalva("mul",i,r.legs)}`)).join("")}</div>
@@ -680,7 +681,7 @@ function vistaScalata(){
  if(!r)return h+vuoto("Con queste scelte non ci sono abbastanza partite adatte. Prova un altro giorno, meno passi, una quota minima più bassa o più tipi di selezione.");
  ULT.scal=r;let cassa=puntata,righe="";
  r.legs.forEach((l,i)=>{cassa*=l.quota;righe+=`<div class="leg"><div><b>Passo ${i+1}: ${esc(l.sel)}</b><small>${esc(l.partita)}, ${esc(l.lega)}, ${esc(l.when)}${l.r<.9?" · stima più incerta":""}</small></div><div class="num">${pc(l.p)}<small>quota ~${q2(l.quota)}</small></div></div>`});
- return h+`<div class="tickets">${ticket("Scalata a "+r.legs.length+" passi","in ordine di orario",righe,`<span>Puntata iniziale <input type="number" class="stake" min="1" step="1" value="${puntata}" aria-label="Puntata iniziale in euro"> €</span><span>Arrivi in fondo: <b>${pc(r.p)}</b></span><span>Incasso se vinci tutto: <b>${cassa.toFixed(2).replace(".",",")} €</b></span>${btnSalva("scal",0,r.legs)}`)}</div>${esclS?`<p class="help">Ho escluso ${esclS} selezioni che contraddicono le schedine che hai salvato.</p>`:""}`;
+ return h+`<div class="tickets">${ticket("Scalata a "+r.legs.length+" passi","in ordine di orario",righe,`<span>Puntata iniziale <input type="number" class="stake" min="1" step="1" value="${puntata}" aria-label="Puntata iniziale in euro"> €</span><span>Arrivi in fondo: <b>${pc(r.p)}</b></span><span>Incasso se vinci tutto: <b>${cassa.toFixed(2).replace(".",",")} €</b></span>${btnSalva("scal",0,r.legs)}`)}</div>${esclS?`<p class="help">Ho escluso ${esclS} selezioni che contraddicono o ripetono quelle delle schedine che hai salvato.</p>`:""}`;
 }
 function renderSched(){
  $("sub").innerHTML=SUBS.map(([k,n])=>`<button type="button" data-s="${k}" aria-pressed="${sub===k}">${n}</button>`).join("");
@@ -774,18 +775,21 @@ function setVista(v){vista=v;store.set("vista",v);$("vPartite").hidden=v!=="part
  if(v==="schedine")renderSched();if(v==="aff")renderAff();window.scrollTo(0,0)}
 function fa(iso){const min=Math.round((Date.now()-new Date(iso))/6e4);if(min<2)return "adesso";if(min<60)return min+" min fa";const o=Math.round(min/60);if(o<48)return o+(o===1?" ora fa":" ore fa");return Math.round(o/24)+" giorni fa"}
 function mostra(){
+ applicaLive();
  if(aperta!==null&&D&&D.partite.some(m=>m.id===aperta))apri(aperta,false);else renderElenco();
  if(vista==="schedine")renderSched();if(vista==="aff")renderAff();
- $("badge").textContent=D&&D.aggiornato?"Aggiornato "+fa(D.aggiornato):"In preparazione";
+ const nl=D&&D.partite?D.partite.filter(m=>m.stato==="in_corso").length:0;
+ $("badge").textContent=(nl?"● "+nl+" in diretta · ":"")+(D&&D.aggiornato?"Aggiornato "+fa(D.aggiornato):"In preparazione");
+ $("badge").classList.toggle("old",!!(D&&D.aggiornato&&Date.now()-new Date(D.aggiornato)>90*6e4));
  const er=D&&D.avvisi&&D.avvisi.length?" "+D.avvisi.map(esc).join(" "):"";
- $("foot").innerHTML="Le percentuali sono stime del modello statistico, non garanzie di risultato. Il gioco d'azzardo può causare dipendenza: gioca responsabilmente (Telefono Verde 800 558822)."+er;
+ $("foot").innerHTML="Le percentuali sono stime del modello statistico, non garanzie di risultato. Il gioco d'azzardo può causare dipendenza: gioca responsabilmente (Telefono Verde 800 558822)."+er+(/[?&]diag/.test(location.search)?" [diretta: "+esc(liveDiag)+"]":"");
 }
 async function json(nome){try{const r=await fetch(nome+"?t="+Math.floor(Date.now()/6e4),{cache:"no-store"});if(!r.ok)throw 0;return await r.json()}catch(e){try{const c=await caches.match(nome,{ignoreSearch:true});return c?await c.json():null}catch(_){return null}}}
 async function carica(){
  $("upd").classList.add("girando");
  const [d,s,b,am]=await Promise.all([json("pronostici.json"),json("storico.json"),json("backtest.json"),json("affidabilita_mercati.json")]);
  if(d)D=d;if(s)ST=s;if(b)BT=b;if(am)AM=am;
- $("upd").classList.remove("girando");mostra();
+ $("upd").classList.remove("girando");mostra();liveTick();
  const hp=location.hash.match(/^#p=(\d+)/);if(hp&&aperta===null){history.replaceState(null,"",location.pathname);apri(Number(hp[1]))}
 }
 $("giorni").onclick=e=>{const b=e.target.closest(".chip");if(!b)return;giorno=b.dataset.g;mostrate=PAGINA;renderElenco()};
@@ -802,7 +806,58 @@ $("upd").onclick=carica;
 document.addEventListener("visibilitychange",()=>{if(document.hidden){nascosta=Date.now();return}
  if(nascosta&&Date.now()-nascosta>30*6e4){giorno=null;mostrate=PAGINA}   // riaperta dopo un po': si riparte da oggi
  carica()});
-setInterval(()=>{if(!document.hidden)carica()},15*6e4);
+setInterval(()=>{if(!document.hidden)carica()},10*6e4);
+setInterval(liveTick,45e3);
+
+/* ---------------- risultati in diretta: il telefono li chiede da solo a ESPN ---------------- */
+const ESPN_LEGA={"SA":"ita.1","PL":"eng.1","PD":"esp.1","BL1":"ger.1","FL1":"fra.1","PPL":"por.1","DED":"ned.1","ELC":"eng.2","BSA":"bra.1","CL":"uefa.champions","EL":"uefa.europa","ECL":"uefa.europa.conf","CI":"ita.coppa_italia","SCI":"ita.super_cup","FAC":"eng.fa","EFL":"eng.league_cup","CDR":"esp.copa_del_rey","SCE":"esp.super_cup","DFB":"ger.dfb_pokal","CDF":"fra.coupe_de_france","TDP":"por.taca.portugal","KNV":"ned.cup","SFA":"sco.tennents","I2":"ita.2","SP2":"esp.2","D2":"ger.2","F2":"fra.2","E2":"eng.3","E3":"eng.4","EC":"eng.5","SC0":"sco.1","SC1":"sco.2","SC2":"sco.3","SC3":"sco.4","B1":"bel.1","T1":"tur.1","G1":"gre.1","AUT":"aut.1","SWZ":"sui.1","DNK":"den.1","NOR":"nor.1","SWE":"swe.1","FIN":"fin.1","POL":"pol.1","ROU":"rou.1","RUS":"rus.1","IRL":"irl.1","ARG":"arg.1","MEX":"mex.1","USA":"usa.1","JPN":"jpn.1","CHN":"chn.1"};
+const LIVE={};let liveBusy=false,liveDiag="non ancora";
+const STOP=new Set(["club","calcio","the","del","von","cfc","afc"]);
+const tk=s=>norm(String(s||"")).replace(/[^a-z0-9]+/g," ").split(" ").filter(w=>w.length>2&&!STOP.has(w));
+function sim(a,b){const A=tk(a),B=tk(b);if(!A.length||!B.length)return 0;let n=0;
+ for(const x of A)if(B.some(y=>x===y||y.startsWith(x)||x.startsWith(y)))n++;return n/Math.min(A.length,B.length)}
+const simMax=(nome,t)=>Math.max(...[t.displayName,t.shortDisplayName,t.name,t.location].filter(Boolean).map(n=>sim(nome,n)),0);
+function candidatiLive(){const t=Date.now();
+ return ((D&&D.partite)||[]).filter(m=>{if(m.stato==="finita"||!ESPN_LEGA[m.lega])return false;
+  if(LIVE[m.id]&&LIVE[m.id].stato==="finita")return false;
+  const k=Date.parse(m.ts);return t>=k-10*6e4&&t<=k+4*36e5})}
+function applicaLive(){if(!D||!D.partite)return;
+ for(const m of D.partite){const l=LIVE[m.id];if(!l||m.stato==="finita")continue;m.stato=l.stato;m.risultato=l.risultato;m.min=l.min}}
+async function liveTick(){
+ if(liveBusy||document.hidden||!D)return;
+ const C=candidatiLive();if(!C.length)return;
+ liveBusy=true;let cambiato=false,nreq=0,nev=0,nab=0,err="";
+ try{
+  const chiavi=new Set();
+  for(const m of C){const d=dataDi(m);chiavi.add(m.lega+"|"+d.replace(/-/g,""));
+   if(+ora(m).slice(0,2)<8){const p=new Date(d+"T12:00:00");p.setDate(p.getDate()-1);chiavi.add(m.lega+"|"+p.toISOString().slice(0,10).replace(/-/g,""))}}
+  const ev={};
+  await Promise.all([...chiavi].map(async k=>{const [lg,dd]=k.split("|");nreq++;
+   try{const r=await fetch("https://site.api.espn.com/apis/site/v2/sports/soccer/"+ESPN_LEGA[lg]+"/scoreboard?dates="+dd+"&limit=200",{cache:"no-store"});
+    if(!r.ok)throw new Error("HTTP "+r.status);const j=await r.json();(ev[lg]=ev[lg]||[]).push(...(j.events||[]))}
+   catch(e){err=String(e&&e.message||e)}}));
+  for(const m of C){
+   let best=null,bs=0;const k=Date.parse(m.ts);
+   for(const e of ev[m.lega]||[]){nev++;
+    try{const c=e.competitions[0];const h=c.competitors.find(x=>x.homeAway==="home"),a=c.competitors.find(x=>x.homeAway==="away");
+     if(!h||!a||Math.abs(Date.parse(e.date)-k)>3*36e5)continue;
+     const sh=simMax(m.h,h.team),sa=simMax(m.a,a.team);
+     if(sh>=.5&&sa>=.5&&sh+sa>=1.5&&sh+sa>bs){bs=sh+sa;best={e,c,h,a}}}catch(_){}}
+   if(!best)continue;nab++;
+   const st=best.e.status||best.c.status||{},ty=st.type||{};
+   const stato=ty.state==="in"?"in_corso":ty.state==="post"?"finita":"programmata";
+   if(stato==="programmata")continue;
+   const hs=parseInt(best.h.score,10),as=parseInt(best.a.score,10);
+   if(isNaN(hs)||isNaN(as))continue;
+   const min=stato==="in_corso"?(/HALFTIME/.test(ty.name||"")?"intervallo":(st.displayClock||"")):"";
+   const nuovo={stato,risultato:[hs,as],min};const v=LIVE[m.id];
+   if(!v||v.stato!==nuovo.stato||v.min!==nuovo.min||v.risultato[0]!==hs||v.risultato[1]!==as){LIVE[m.id]=nuovo;cambiato=true}
+  }
+ }catch(e){err=String(e&&e.message||e)}
+ liveBusy=false;
+ liveDiag=nreq+" richieste, "+nev+" eventi, "+nab+" abbinate"+(err?", errore: "+err:"");
+ if(cambiato)mostra();
+}
 
 /* ---------------- app installabile ---------------- */
 let invito=null;
