@@ -517,7 +517,7 @@ function listaMyCombo(S){ // l'elenco resta quello finché non inizia una partit
  mcfreeze={items:L};store.set("mcfreeze",mcfreeze);
  return L;
 }
-let mulgen=store.get("mulgen",{});
+let mulgen=store.get("mulgen",{});if(store.get("mulver",0)!==34){mulgen={};store.set("mulgen",mulgen);store.set("mulver",34)}
 function multipleStabili(pg,g){ // stesse multiple finché non inizia una partita o premi Rigenera
  const ora=Date.now(),chiave=[g,smul.mix,smul.q,smul.salt||0].join("|");
  for(const k of Object.keys(mulgen))if(mulgen[k].some(r=>r.legs.some(l=>new Date(l.ts).getTime()<=ora)))delete mulgen[k];
@@ -611,7 +611,7 @@ function poolSel(mix){
    add(k,nomeSel(m,k),p,Math.round(1.03/p*100)/100,"m",famDi(k),qb[k],pesoMG(k,m));
   }
   if(okG&&m.giocatori)for(const lato of ["casa","ospite"]){const sq=lato==="casa"?m.h:m.a;
-   m.giocatori[lato].tiri.forEach(g=>{if(g.tit>=3)add("g:"+g.n,g.n+" ("+sq+"): almeno 1 tiro in porta",g.tip1,qm(g.tip1),"g","g_tiri")});
+   m.giocatori[lato].tiri.forEach(g=>{if(g.tit>=3)add("g:"+g.n,g.n+" ("+sq+"): almeno 1 tiro in porta",g.tip1,Math.max(1.15,Math.round(qm(g.tip1)*.8*100)/100),"g","g_tiri")});
    if(mix==="tt")m.giocatori[lato].gialli.forEach(g=>{if(g.tit>=3)add("a:"+g.n,g.n+" ("+sq+"): ammonito",g.amm,qm(g.amm),"g","g_amm")});
   }
  }
