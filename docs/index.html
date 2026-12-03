@@ -125,6 +125,12 @@ span.stemma{color:#fff;font-family:var(--disp);font-weight:800;font-size:calc(va
 .bar{position:relative;display:flex;height:14px;border-radius:99px;overflow:hidden;margin-top:20px;gap:3px}
 .bar i{display:block;transition:flex-basis .9s cubic-bezier(.2,.8,.2,1)}
 .bar i:nth-child(1){background:var(--home)}.bar i:nth-child(2){background:var(--draw)}.bar i:nth-child(3){background:var(--away)}
+.rp{display:block;color:var(--mute);margin-top:2px}
+.esatti{position:relative;display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:8px 12px;margin:14px 0 0}
+.esatti>span{flex-basis:100%;text-align:center;color:var(--mute);font-size:.8rem}
+.esatti b{display:flex;flex-direction:column;align-items:center;font-family:var(--disp);font-weight:800;font-size:1.35rem;letter-spacing:-.03em;padding:6px 14px;border-radius:12px;background:rgba(255,255,255,.06);text-align:center;line-height:1.1}
+.esatti b.top{background:rgba(255,255,255,.14)}
+.esatti b small{display:block;font-family:inherit;font-size:.7rem;font-weight:600;color:var(--mute);letter-spacing:0;margin-top:2px}
 .mercato{position:relative;text-align:center;color:var(--mute);font-size:.8rem;margin:12px 0 0}
 .azioni{position:relative;display:flex;justify-content:center;margin-top:14px}
 .segui{border:1px solid var(--line);border-radius:999px;padding:7px 14px;font-size:.85rem;background:var(--panel2)}
@@ -309,12 +315,30 @@ function renderChips(){
  $("chips").innerHTML=mk("ALL","Tutte",base.length,zona==="ALL")+(preferiti.size&&nPref?mk("PREF","★ Preferiti",nPref,zona==="PREF"):"")
   +zone.map(z=>mk(z,z,base.filter(m=>m.zona===z).length,zona===z,bandiera(z))).join("");
 }
+/* risultati esatti più probabili: dal file (m.es) o calcolati con lo stesso modello (Poisson + correzione sui punteggi bassi) */
+function esatti(m){
+ if(m.es&&m.es.length)return m.es;
+ const g=(m.raw||{}).gol;if(!g)return [];
+ const [lh,la]=g,N=11,rho=-.06,pm=(k,l)=>{let r=Math.exp(-l);for(let i=1;i<=k;i++)r*=l/i;return r};
+ const M=[];let t=0;
+ for(let i=0;i<N;i++){M.push([]);for(let j=0;j<N;j++){let v=pm(i,lh)*pm(j,la);
+  if(i===0&&j===0)v*=1-lh*la*rho;else if(i===0&&j===1)v*=1+lh*rho;else if(i===1&&j===0)v*=1+la*rho;else if(i===1&&j===1)v*=1-rho;
+  v=Math.max(v,0);M[i].push(v);t+=v}}
+ for(const r of M)for(let j=0;j<N;j++)r[j]/=t;
+ const mk=(m.raw||{}).mercato;
+ if(mk){const z=[0,0,0];for(let i=0;i<N;i++)for(let j=0;j<N;j++)z[i>j?0:i===j?1:2]+=M[i][j];
+  let s=0;for(let i=0;i<N;i++)for(let j=0;j<N;j++){const k=i>j?0:i===j?1:2;if(z[k]>0)M[i][j]*=(.35*z[k]+.65*mk[k])/z[k];s+=M[i][j]}
+  for(const r of M)for(let j=0;j<N;j++)r[j]/=s}
+ const L=[];for(let i=0;i<6;i++)for(let j=0;j<6;j++)L.push([i,j,Math.round(M[i][j]*1000)/10]);
+ return L.sort((x,y)=>y[2]-x[2]).slice(0,3);
+}
+const rp=m=>{const e=esatti(m)[0];return e?`<small class="rp">Risultato probabile ${e[0]}–${e[1]}</small>`:""};
 function rigaPartita(m){
  const [a,x,b]=m.p;const mx=Math.max(a,x,b);
  const fin=m.risultato&&m.stato!=="programmata";
  const pr=fin?`<span class="ris">${m.risultato[0]}–${m.risultato[1]}</span>`
   :`<div class="pr" aria-label="1 ${a}%, X ${x}%, 2 ${b}%">${[a,x,b].map((v,i)=>`<span class="${v===mx?"mx e"+i:""}">${v}<small>${"1X2"[i]}</small></span>`).join("")}</div>`;
- return `<button type="button" class="riga" data-id="${m.id}"><div class="ora">${ora(m)}</div><div class="sq"><b>${stemma(m.h,m.sh,18)}<span>${esc(m.h)}</span></b><b>${stemma(m.a,m.sa,18)}<span>${esc(m.a)}</span></b><small>${esc(m.lega_nome)}${statoTag(m)}</small></div>${pr}</button>`;
+ return `<button type="button" class="riga" data-id="${m.id}"><div class="ora">${ora(m)}</div><div class="sq"><b>${stemma(m.h,m.sh,18)}<span>${esc(m.h)}</span></b><b>${stemma(m.a,m.sa,18)}<span>${esc(m.a)}</span></b><small>${esc(m.lega_nome)}${statoTag(m)}</small>${fin?"":rp(m)}</div>${pr}</button>`;
 }
 function renderLista(){
  if(!D||!D.partite){ $("lista").innerHTML=`<div class="box">Sto caricando i pronostici…</div>`;return}
@@ -358,6 +382,7 @@ function apri(id,storia=true){
  <div class="probs">${[["p1","Vince "+m.h],["px","Pareggio"],["p2","Vince "+m.a]].map(([id,t],i)=>`<div><span id="${id}">0</span><sup>%</sup><small>${esc(t)}</small></div>`).join("")}</div>
  <div class="bar" id="bar" role="img" aria-label="Casa ${a}%, pareggio ${x}%, trasferta ${b}%"><i style="flex-basis:0"></i><i style="flex-basis:0"></i><i style="flex-basis:0"></i></div>
  ${m.q_mercato?`<p class="mercato">Per i bookmaker ${m.q_mercato[0]}%, ${m.q_mercato[1]}% e ${m.q_mercato[2]}%${m.quote&&m.quote["1"]?`, con quote medie ${q2(m.quote["1"])}, ${q2(m.quote["X"])} e ${q2(m.quote["2"])}`:""}</p>`:""}
+ ${!fin&&esatti(m).length?`<div class="esatti"><span>Risultati esatti più probabili</span>${esatti(m).map((e,i)=>`<b class="${i?"":"top"}">${e[0]}–${e[1]}<small>${String(e[2]).replace(".",",")}%</small></b>`).join("")}</div>`:""}
  <div class="azioni"><button type="button" class="segui" id="segui" aria-pressed="${segui}">${segui?"★ Segui già "+esc(m.lega_nome):"☆ Segui "+esc(m.lega_nome)}</button></div></section>`;
  const righeStat=l=>l.map(([n,u,v,d])=>{const f=x=>d==="%"?Math.round(x)+"%":d===0?Math.round(x).toLocaleString("it-IT"):n1(x);const t=(u+v)||1;return `<div class="row"><div class="lab"><span>${f(u)}</span><span>${esc(n)}</span><span>${f(v)}</span></div><div class="duo"><div><i data-w="${u/t*100}"></i></div><div><i data-w="${v/t*100}"></i></div></div></div>`}).join("");
  const titoloStat=m.s_reali?"Statistiche della partita":"Statistiche attese";

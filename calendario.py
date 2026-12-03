@@ -262,6 +262,9 @@ def scheda(p, cod, modelli, df, quote):
     p1, px = round(e["1"] * 100), round(e["X"] * 100)
     loc, testo = quando(p["utc"])
     a, b = e["punteggio_piu_probabile"]
+    mx = mp.matrice_finale(lh, la, mercato)
+    top = sorted(((int(i), int(j), float(mx[i, j])) for i in range(6) for j in range(6)), key=lambda t: -t[2])[:3]
+    esatti = [[i, j, round(pv * 100, 1)] for i, j, pv in top]
     gol_mod = modelli["gol"]
     coppa = info.get("coppa")
     campo_pct = round((math.exp(gol_mod.campo) - 1) * 100) if getattr(gol_mod, "att", None) else None
@@ -297,6 +300,7 @@ def scheda(p, cod, modelli, df, quote):
         "risultato": p.get("risultato"), "when": testo,
         "ref": f"Arbitro: {p['arbitro']}" if p.get("arbitro") else "Arbitro: da designare",
         "p": [p1, px, 100 - p1 - px],
+        "es": esatti,
         "wx": p.get("wx") or {"Meteo": "non disponibile"},
         "s": [[nome, pr["attesi"][k]["casa"], pr["attesi"][k]["trasferta"]] for k, nome in ETICHETTE if k in pr["attesi"]],
         "f": note, "raw": raw, "csv": [ch, ca], "storico": bool(ch and ca),
