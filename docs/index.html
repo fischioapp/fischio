@@ -453,6 +453,11 @@ function contraddice(k1,k2){
  const gu=(x,y)=>x.gol==="G"&&y.under!=null&&y.under<=1.5;
  return gu(a,b)||gu(b,a);
 }
+function contraddiceMG(s,k){ // NoGol non può stare con un multigol che obbliga entrambe a segnare
+ if(s!=="NoGol")return false;
+ const c=k.match(/Multigol Casa (\d)-\d/),o=k.match(/Multigol Ospite (\d)-\d/);
+ return !!(c&&o&&+c[1]>=1&&+o[1]>=1);
+}
 function conflitti(A,B){const o=[];for(const x of A)for(const y of B)if(x.id!=null&&x.id===y.id&&x.key!==y.key&&contraddice(x.key,y.key))o.push([x,y]);return o}
 function compatibileConAltre(b,out){ // stessa partita in più multiple: esiti diversi (tipo diverso) ma mai opposti
  for(const o of out){
@@ -584,9 +589,14 @@ function poolSel(mix){
   if(m.stato!=="programmata"||new Date(m.ts).getTime()<=now||!m.consigli)continue;
   const base={id:m.id,partita:m.h+" – "+m.a,lega:m.lega_nome,when:m.when,ts:m.ts,day:dataDi(m)};
   const c=m.consigli,qb=c.quote||{};
-  const add=(k,sel,p,q,gr,fam,qq,w)=>{if(p<pmin||p>.9)return;out.push({...base,key:k,sel,p,qmin:q,gr,fam,under:èUnder(k),r:AFFID[fam],w:w||1,quota:qq>1?qq:Math.max(1.01,(fam==="combo"||fam==="mg_sq"?.9:MARG_Q)/p)})};
+  let post=[];  // una sola linea per partita: Gol/NoGol, Over/Under 2,5 ed esito più probabile del modello; nessuna schedina la contraddice
+  const add=(k,sel,p,q,gr,fam,qq,w)=>{if(p<pmin||p>.9)return;if(post.some(s=>s!==k&&(contraddice(s,k)||contraddiceMG(s,k))))return;out.push({...base,key:k,sel,p,qmin:q,gr,fam,under:èUnder(k),r:AFFID[fam],w:w||1,quota:qq>1?qq:Math.max(1.01,(fam==="combo"||fam==="mg_sq"?.9:MARG_Q)/p)})};
   const mk=Object.assign({},c.mercati||{},mercatiExtra(m));
   if(!Object.keys(mk).length){(c.singole||[]).forEach(v=>mk[v.m]=v.p);[...((c.mercati_speciali||{}).tiri_porta||[]),...((c.mercati_speciali||{}).ammonizioni_extra||[])].forEach(v=>mk[v.m]=v.p)}
+  {const g=mk["Gol"],n=mk["NoGol"],o=mk["Over 2,5"],u=mk["Under 2,5"];
+   if(g!=null&&n!=null)post.push(g>=n?"Gol":"NoGol");
+   if(o!=null&&u!=null)post.push(o>=u?"Over 2,5":"Under 2,5");
+   const es=["1","X","2"].filter(k=>mk[k]!=null);if(es.length===3)post.push(es.reduce((x,y)=>mk[x]>=mk[y]?x:y))}
   const mm=(m.raw||{}).mercato;
   const ancora=(k,p)=>{  // su 1X2 e Over/Under 2,5 la probabilità non supera mai quella del mercato: dove le quote ci sono, mi fido di loro
    let pm=null;
