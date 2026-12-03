@@ -104,9 +104,11 @@ ALIAS_RAW = {
     "Austria Lustenau": "A. Lustenau", "Austria Vienna": "Austria Vienna", "Slavia Praha": "Slavia Prague",
     # omonimi da NON abbinare (squadre dilettanti o di serie minori senza dati)
     "Plymouth Parkway": None, "FC Eindhoven": None, "Sant Andreu": None, "Inter D'Escaldes": None,
-    "Inter Club d'Escaldes": None, "Real Madrid Castilla": None, "Barcelona Atlètic": None,
+    "Inter Club d'Escaldes": None, "RKAV Volendam": None, "Real Madrid Castilla": None, "Barcelona Atlètic": None,
 }
 ALIAS = {norm(k): v for k, v in ALIAS_RAW.items()}
+# parole che indicano una squadra B, giovanile o dilettantistica (mai abbinare al club maggiore)
+MINORI = {"rkav", "jong", "ii", "iii", "u19", "u21", "u23", "reserves", "amateurs", "youth"}
 
 
 class Abbinatore:
@@ -127,6 +129,8 @@ class Abbinatore:
                 if x is None or x in self.nomi:   # None = omonimo da non abbinare
                     return x
         parole = set(k.split())
+        if parole & MINORI:   # squadre B, giovanili, dilettanti: non assomigliano al club omonimo
+            return None
         cand = [(len(n.split()), x) for n, x in self.norm.items() if set(n.split()) <= parole]
         if cand:
             return max(cand)[1]
