@@ -298,6 +298,14 @@ const BANDIERE={
  Brasile:F("#009c3b",'<path d="M12 2 22 8 12 14 2 8Z" fill="#ffdf00"/><circle cx="12" cy="8" r="3.2" fill="#002776"/>'),
  Turchia:F("#e30a17",'<circle cx="9" cy="8" r="4" fill="#fff"/><circle cx="10.2" cy="8" r="3.2" fill="#e30a17"/><circle cx="13.5" cy="8" r="1.2" fill="#fff"/>'),
  Grecia:F("#0d5eaf",'<path d="M0 3.5h24M0 9h24M0 14.5h24" stroke="#fff" stroke-width="1.8"/><rect width="9" height="9" fill="#0d5eaf"/><path d="M4.5 0v9M0 4.5h9" stroke="#fff" stroke-width="1.8"/>'),
+ Argentina:H3("#74acdf","#fff","#74acdf"),Irlanda:V3("#169b62","#fff","#ff883e"),Romania:V3("#002b7f","#fcd116","#ce1126"),
+ Messico:F("#fff",'<rect width="8" height="16" fill="#006847"/><rect x="16" width="8" height="16" fill="#ce1126"/><circle cx="12" cy="8" r="2.2" fill="#8c6a2b"/>'),
+ Giappone:F("#fff",'<circle cx="12" cy="8" r="4.6" fill="#bc002d"/>'),
+ Cina:F("#de2910",'<path d="M5 2l.9 2.7h2.8l-2.3 1.7.9 2.7L5 7.3 2.7 9.1l.9-2.7L1.3 4.7h2.8z" fill="#ffde00"/>'),
+ Finlandia:cross("#fff","#003580"),Svezia:cross("#006aa7","#fecc00"),
+ Norvegia:F("#ba0c2f",'<rect x="5" width="6" height="16" fill="#fff"/><rect y="5" width="24" height="6" fill="#fff"/><rect x="6.5" width="3" height="16" fill="#00205b"/><rect y="6.5" width="24" height="3" fill="#00205b"/>'),
+ Polonia:F("#dc143c",'<rect width="24" height="8" fill="#fff"/>'),Russia:H3("#fff","#0039a6","#d52b1e"),
+ "Stati Uniti":F("#fff",'<path d="M0 1h24M0 4h24M0 7h24M0 10h24M0 13h24M0 15.5h24" stroke="#b22234" stroke-width="1.6"/><rect width="11" height="8.6" fill="#3c3b6e"/><path d="M2 2h.1M5 2h.1M8 2h.1M3.5 4h.1M6.5 4h.1M2 6h.1M5 6h.1M8 6h.1" stroke="#fff" stroke-width="1.2" stroke-linecap="round"/>'),
  Europa:F("#003399",[...Array(12)].map((_,i)=>`<circle cx="${(12+5*Math.sin(i*Math.PI/6)).toFixed(1)}" cy="${(8-5*Math.cos(i*Math.PI/6)).toFixed(1)}" r=".9" fill="#fc0"/>`).join(""))
 };
 const bandiera=z=>BANDIERE[z]||F("#3a3a46",'<circle cx="12" cy="8" r="5" fill="none" stroke="#9a9aa8" stroke-width="1.2"/><path d="M7 8h10M12 3c-3 3-3 7 0 10M12 3c3 3 3 7 0 10" stroke="#9a9aa8" fill="none"/>');
