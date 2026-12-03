@@ -515,6 +515,12 @@ function vistaSalvate(){
   `<span>Probabilità: <b>${pc(sc.p)}</b></span>${sc.qmin?`<span>Gioca da <b>${q2(sc.qmin)}</b> in su</span>`:""}<span><button type="button" class="btn rimuovi" data-i="${i}">Rimuovi</button></span>`)).join("")}</div>`;
  return h;
 }
+let smc=Object.assign({g:null},store.get("smc",{}));
+function myComboGiorno(g){ // tutte le combo "Equilibrata" delle partite di quel giorno, le più probabili per prime
+ const ora=Date.now(),R=[];
+ for(const m of ((D&&D.partite)||[])){if(m.stato!=="programmata"||!m.ts||new Date(m.ts).getTime()<=ora||String(m.ts).slice(0,10)!==g)continue;
+  const c=((m.consigli||{}).mycombo||[]).find(x=>x.livello==="Equilibrata");if(c)R.push({partita:m.h+" - "+m.a,lega:m.lega_nome,when:m.when,legs:c.legs,p:c.p,qmin:c.qmin,id:m.id,ts:m.ts})}
+ return R.sort((a,b)=>b.p-a.p).slice(0,8)}
 let mcfreeze=store.get("mcfreeze",null);
 function listaMyCombo(S){ // l'elenco resta quello finché non inizia una partita: non si rimescola a ogni aggiornamento
  const ora=Date.now();
@@ -525,7 +531,7 @@ function listaMyCombo(S){ // l'elenco resta quello finché non inizia una partit
  mcfreeze={items:L};store.set("mcfreeze",mcfreeze);
  return L;
 }
-let mulgen=store.get("mulgen",{});if(store.get("mulver",0)!==34){mulgen={};store.set("mulgen",mulgen);store.set("mulver",34)}
+let mulgen=store.get("mulgen",{});if(store.get("mulver",0)!==36){mulgen={};store.set("mulgen",mulgen);store.set("mulver",36)}
 function multipleStabili(pg,g){ // stesse multiple finché non inizia una partita o premi Rigenera
  const ora=Date.now(),chiave=[g,smul.mix,smul.q,smul.salt||0].join("|");
  for(const k of Object.keys(mulgen))if(mulgen[k].some(r=>r.legs.some(l=>new Date(l.ts).getTime()<=ora)))delete mulgen[k];
@@ -619,7 +625,8 @@ function poolSel(mix){
    add(k,nomeSel(m,k),p,Math.round(1.03/p*100)/100,"m",famDi(k),qb[k],pesoMG(k,m));
   }
   if(okG&&m.giocatori)for(const lato of ["casa","ospite"]){const sq=lato==="casa"?m.h:m.a;
-   m.giocatori[lato].tiri.forEach(g=>{if(g.tit>=3)add("g:"+g.n,g.n+" ("+sq+"): almeno 1 tiro in porta",g.tip1,Math.max(1.15,Math.round(qm(g.tip1)*.8*100)/100),"g","g_tiri")});
+   m.giocatori[lato].tiri.forEach(g=>{if(g.tit>=3)add("g:"+g.n,g.n+" ("+sq+"): almeno 1 tiro in porta",g.tip1,Math.max(1.15,Math.round(qm(g.tip1)*.8*100)/100),"g","g_tiri");
+    if(g.tip2>=.2)add("g2:"+g.n,g.n+" ("+sq+"): almeno 2 tiri in porta",g.tip2,Math.max(1.4,Math.round(qm(g.tip2)*.8*100)/100),"g","g_tiri")});
    if(mix==="tt")m.giocatori[lato].gialli.forEach(g=>{if(g.tit>=3)add("a:"+g.n,g.n+" ("+sq+"): ammonito",g.amm,qm(g.amm),"g","g_amm")});
   }
  }
@@ -630,9 +637,12 @@ function poolSel(mix){
 }
 function rng(seed){let a=seed>>>0;return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
 const hashStr=s=>{let h=2166136261;for(const c of s)h=Math.imul(h^c.charCodeAt(0),16777619);return h>>>0};
-const CAP={combo:3,mg_sq:2,esito:3,gol_ou:2,gol:2,mg:2,g_tiri:3,g_amm:2,corner:2,falli:2,fuori:2,amm:1,tiri_sq:1};
+const CAP={combo:3,mg_sq:2,esito:3,gol_ou:2,gol:2,mg:2,g_tiri:4,g_amm:2,corner:2,falli:2,fuori:2,amm:1,tiri_sq:1};
 function ammesso(sel,x,cap){ // controlla caps di famiglia e di Under
- if(sel.some(l=>l.id===x.id&&l.gr===x.gr))return false;
+ if(x.gr==="g"){const nome=k=>String(k).replace(/^[ga]\d?:/,"");
+  const st=sel.filter(l=>l.id===x.id&&l.gr==="g");
+  if(st.length>=2||st.some(l=>nome(l.key)===nome(x.key)))return false}
+ else if(sel.some(l=>l.id===x.id&&l.gr===x.gr))return false;
  const nf=sel.filter(l=>l.fam===x.fam).length;if(nf>=(CAP[x.fam]||2)+cap)return false;
  if(x.under&&sel.filter(l=>l.under).length>=2+cap)return false;
  return true;
@@ -677,15 +687,17 @@ function costruisciMultipla(pool,Q,seed,mix){
 }
 function gambaQ(l){return `<div class="leg"><div><b>${esc(l.sel)}</b><small>${esc(l.partita)}, ${esc(l.lega)}, ${esc(l.when)}${l.r<.9?" · stima più incerta":""}</small></div><div class="num">${pc(l.p)}<small>quota ~${q2(l.quota)}</small></div></div>`}
 function vistaMultiple(){
- const {P,n:escl}=escludiContraddizioni(poolSel(smul.mix));const g=giornoScelto(smul,P);const pg=g==="TUTTI"?P:P.filter(x=>x.day===g);
+ const {P,n:escl}=escludiContraddizioni(poolSel(smul.mix));const g=giornoScelto(smul,P);const pgg=g==="TUTTI"?P:P.filter(x=>x.day===g);
+ const LGS=[...new Set(pgg.map(x=>x.lega))].sort();const lg=smul.l&&LGS.includes(smul.l)?smul.l:"TUTTI";const pg=lg==="TUTTI"?pgg:pgg.filter(x=>x.lega===lg);
  const QU=[3,5,10,20,50,100];
  let h=`<p class="help" style="margin-top:16px">Scegli il giorno, la quota che vuoi raggiungere e che tipo di selezioni mettere. Il programma cerca la combinazione più probabile che arriva a quella quota. La quota delle selezioni è una stima (quella del bookmaker, dove l'ho, altrimenti ricavata dalla probabilità): confrontala sempre con la tua.</p>
  <div class="ctls">${riga("Giorno","g",smul,[["TUTTI","Tutti i giorni"],...giorniPool(P).map(d=>[d,etichettaGiorno(d)])],g)}
+ ${LGS.length>1?riga("Campionato","ml",smul,[["TUTTI","Tutti"],...LGS.map(x=>[x,x])],lg):""}
  ${riga("Quota totale","q",smul,QU.map(x=>[x,"x"+x]),QU.includes(Number(smul.q))?smul.q:"")}
  <div class="ctl"><span>Oppure scrivila</span><input type="number" id="qcustom" min="1.5" max="500" step="0.5" value="${smul.q}" aria-label="Quota totale desiderata"></div>
  ${riga("Selezioni","mix",smul,MIXOPT,smul.mix)}</div>`;
  h+=`<div class="ctl"><span>Multiple</span><button type="button" class="btn" id="rigenera">Rigenera</button></div><p class="help">Le multiple restano queste finché non premi Rigenera o inizia una delle partite: puoi cambiare giorno o quota e tornare, le ritrovi uguali. Se la stessa partita compare in più multiple, ogni volta ha un esito di tipo diverso ma coerente con gli altri (per esempio Gol in una, multigol della squadra di casa in un'altra, mai Gol e NoGol).${escl?` Ho escluso ${escl} selezioni che contraddicono o ripetono quelle delle schedine che hai salvato.`:""}</p>`;
- const R=multipleStabili(pg,g);ULT.mul=R;
+ const R=multipleStabili(pg,g+"|"+lg);ULT.mul=R;
  if(!R.length)return h+vuoto(`Per ${g==="TUTTI"?"questi giorni":"questo giorno"} non riesco a comporre una multipla vicina a quota ${q2(Number(smul.q))} con le partite disponibili. Prova un altro giorno, una quota più bassa o più tipi di selezione.`);
  h+=`<div class="tickets">${R.map((r,i)=>ticket(`Multipla ${i+1}: quota ~${q2(r.q)}`,`${r.legs.length} selezioni`,r.legs.map(gambaQ).join(""),`<span>Probabilità: <b>${pc(r.p)}</b></span><span>Gioca solo se la quota totale è almeno <b>${q2(r.qmin)}</b></span><span>Puntata <input type="number" class="stake" min="1" step="1" value="${puntata}" aria-label="Puntata in euro"> € vince ~<b>${(puntata*r.q).toFixed(2).replace(".",",")} €</b></span>${btnSalva("mul",i,r.legs)}`)).join("")}</div>
  <p class="help" style="margin-top:12px">Le probabilità si moltiplicano: una multipla con quota alta è una giocata rischiosa, anche se composta da selezioni singolarmente solide. Il cartellino e i tiri dei giocatori valgono solo se il giocatore scende in campo.</p>`;
@@ -717,13 +729,15 @@ function costruisciScalata(pool,n,minq,seed,mix){
  return {legs,p:legs.reduce((t,l)=>t*l.p,1)};
 }
 function vistaScalata(){
- const {P,n:esclS}=escludiContraddizioni(poolSel(sscal.mix));const g=giornoScelto(sscal,P,"TUTTI");const pg=g==="TUTTI"?P:P.filter(x=>x.day===g);
+ const {P,n:esclS}=escludiContraddizioni(poolSel(sscal.mix));const g=giornoScelto(sscal,P,"TUTTI");const pgg=g==="TUTTI"?P:P.filter(x=>x.day===g);
+ const LGS=[...new Set(pgg.map(x=>x.lega))].sort();const lg=sscal.l&&LGS.includes(sscal.l)?sscal.l:"TUTTI";const pg=lg==="TUTTI"?pgg:pgg.filter(x=>x.lega===lg);
  let h=`<p class="help" style="margin-top:16px">Scalata: giochi un passo alla volta e reinvesti tutto l'incasso nel passo dopo; se un passo salta, finisce lì. Ogni passo ha una quota di almeno quella scelta e i passi sono su partite diverse, distanziate di quasi 3 ore perché il risultato del passo prima sia già noto. Più la quota minima è alta, meno è probabile ogni passo (quota 1,50 vuol dire al massimo il 62% circa).</p>
  <div class="ctls">${riga("Giorno","sg",sscal,[["TUTTI","Tutti i giorni"],...giorniPool(P).map(d=>[d,etichettaGiorno(d)])],g)}
+ ${LGS.length>1?riga("Campionato","sl",sscal,[["TUTTI","Tutti"],...LGS.map(x=>[x,x])],lg):""}
  ${riga("Passi","sn",sscal,[3,4,5,6,8].map(x=>[x,String(x)]),sscal.n)}
  ${riga("Quota minima per passo","smq",sscal,[1.3,1.5,1.7,2,2.5].map(x=>[x,q2(x)]),sscal.minq)}
  ${riga("Selezioni","smix",sscal,MIXOPT,sscal.mix)}</div>`;
- const r=costruisciScalata(pg,Number(sscal.n),Number(sscal.minq),hashStr(g+sscal.mix+sscal.n+sscal.minq),sscal.mix);
+ const r=costruisciScalata(pg,Number(sscal.n),Number(sscal.minq),hashStr(g+lg+sscal.mix+sscal.n+sscal.minq),sscal.mix);
  if(!r)return h+vuoto("Con queste scelte non ci sono abbastanza partite adatte. Prova un altro giorno, meno passi, una quota minima più bassa o più tipi di selezione.");
  ULT.scal=r;let cassa=puntata,righe="";
  r.legs.forEach((l,i)=>{cassa*=l.quota;righe+=`<div class="leg"><div><b>Passo ${i+1}: ${esc(l.sel)}</b><small>${esc(l.partita)}, ${esc(l.lega)}, ${esc(l.when)}${l.r<.9?" · stima più incerta":""}</small></div><div class="num">${pc(l.p)}<small>quota ~${q2(l.quota)}</small></div></div>`});
@@ -737,9 +751,9 @@ function renderSched(){
  if(sub==="scalata")h=vistaScalata();
  if(sub==="multiple")h=vistaMultiple();
  if(sub==="mycombo"){
-  h=`<p class="help" style="margin-top:16px">Combinazioni di più esiti nella stessa partita, con la probabilità congiunta calcolata correttamente (gli esiti non sono indipendenti). Confronta la quota del bookmaker con la quota minima. L'elenco resta lo stesso finché non inizia una delle partite; per rifarlo da capo premi Aggiorna elenco.</p><div class="ctl"><span>Elenco</span><button type="button" class="btn" id="aggmc">Aggiorna elenco</button></div>`;
-  const LM=listaMyCombo(S);ULT.mc=LM;
-  h+=LM.length?`<div class="tickets">${LM.map((r,i)=>ticket(r.partita,r.lega+", "+r.when,r.legs.map(x=>`<div class="leg"><div><b>${esc(x)}</b></div></div>`).join(""),`<span>Probabilità: <b>${pc(r.p)}</b></span><span>Gioca da <b>${q2(r.qmin)}</b> in su</span>${r.id!=null?btnSalva("mc",i,[{id:r.id,key:r.legs.join(" + ")}]):""}`)).join("")}</div>`:vuoto("Nessuna combinazione adatta nei prossimi giorni.");
+  h=`<p class="help" style="margin-top:16px">Combinazioni di più esiti nella stessa partita, con la probabilità congiunta calcolata correttamente (gli esiti non sono indipendenti). Confronta la quota del bookmaker con la quota minima. L'elenco resta lo stesso finché non inizia una delle partite; per rifarlo da capo premi Aggiorna elenco.</p>${(()=>{const gi=giorniPool(poolSel("es"));const gm=smc.g==="TUTTI"?"TUTTI":(smc.g&&gi.includes(smc.g)?smc.g:(gi.includes(oggiIso())?oggiIso():"TUTTI"));smc._u=gm;return `<div class="ctls">${riga("Giorno","mg",smc,[["TUTTI","Tutti i giorni"],...gi.map(d=>[d,etichettaGiorno(d)])],gm)}</div>`})()}<div class="ctl"><span>Elenco</span><button type="button" class="btn" id="aggmc">Aggiorna elenco</button></div>`;
+  const LM=smc._u==="TUTTI"?listaMyCombo(S):myComboGiorno(smc._u);ULT.mc=LM;
+  h+=LM.length?`<div class="tickets">${LM.map((r,i)=>ticket(r.partita,r.lega+", "+r.when,r.legs.map(x=>`<div class="leg"><div><b>${esc(x)}</b></div></div>`).join(""),`<span>Probabilità: <b>${pc(r.p)}</b></span><span>Gioca da <b>${q2(r.qmin)}</b> in su</span>${r.id!=null?btnSalva("mc",i,[{id:r.id,key:r.legs.join(" + ")}]):""}`)).join("")}</div>`:vuoto(smc._u==="TUTTI"?"Nessuna combinazione adatta nei prossimi giorni.":"Nessuna combinazione adatta per questo giorno.");
  }
  if(sub==="salvate")h=vistaSalvate();
  if(sub==="stat"){
@@ -769,8 +783,8 @@ function renderSched(){
  const qc=$("qcustom");if(qc)qc.onchange=()=>{const v=parseFloat(qc.value);if(v>=1.5){smul.q=v;store.set("smul",smul);renderSched()}};
  el.querySelectorAll(".ctl .chip").forEach(b=>b.onclick=()=>{const k=b.dataset.k,v=b.dataset.v;
   if(k==="g")smul.g=v;else if(k==="q")smul.q=Number(v);else if(k==="mix")smul.mix=v;
-  else if(k==="sg")sscal.g=v;else if(k==="sn")sscal.n=Number(v);else if(k==="smq")sscal.minq=Number(v);else if(k==="smix")sscal.mix=v;
-  store.set("smul",smul);store.set("sscal",sscal);renderSched()});
+  else if(k==="ml")smul.l=v;else if(k==="sl")sscal.l=v;else if(k==="mg")smc.g=v;else if(k==="sg")sscal.g=v;else if(k==="sn")sscal.n=Number(v);else if(k==="smq")sscal.minq=Number(v);else if(k==="smix")sscal.mix=v;
+  store.set("smul",smul);store.set("sscal",sscal);store.set("smc",smc);renderSched()});
 }
 
 /* ---------------- affidabilità ---------------- */
