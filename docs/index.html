@@ -332,13 +332,12 @@ function esatti(m){
  const L=[];for(let i=0;i<6;i++)for(let j=0;j<6;j++)L.push([i,j,Math.round(M[i][j]*1000)/10]);
  return L.sort((x,y)=>y[2]-x[2]).slice(0,3);
 }
-const rp=m=>{const e=esatti(m)[0];return e?`<small class="rp">Risultato probabile ${e[0]}–${e[1]}</small>`:""};
 function rigaPartita(m){
  const [a,x,b]=m.p;const mx=Math.max(a,x,b);
  const fin=m.risultato&&m.stato!=="programmata";
  const pr=fin?`<span class="ris">${m.risultato[0]}–${m.risultato[1]}</span>`
   :`<div class="pr" aria-label="1 ${a}%, X ${x}%, 2 ${b}%">${[a,x,b].map((v,i)=>`<span class="${v===mx?"mx e"+i:""}">${v}<small>${"1X2"[i]}</small></span>`).join("")}</div>`;
- return `<button type="button" class="riga" data-id="${m.id}"><div class="ora">${ora(m)}</div><div class="sq"><b>${stemma(m.h,m.sh,18)}<span>${esc(m.h)}</span></b><b>${stemma(m.a,m.sa,18)}<span>${esc(m.a)}</span></b><small>${esc(m.lega_nome)}${statoTag(m)}</small>${fin?"":rp(m)}</div>${pr}</button>`;
+ return `<button type="button" class="riga" data-id="${m.id}"><div class="ora">${ora(m)}</div><div class="sq"><b>${stemma(m.h,m.sh,18)}<span>${esc(m.h)}</span></b><b>${stemma(m.a,m.sa,18)}<span>${esc(m.a)}</span></b><small>${esc(m.lega_nome)}${statoTag(m)}</small></div>${pr}</button>`;
 }
 function renderLista(){
  if(!D||!D.partite){ $("lista").innerHTML=`<div class="box">Sto caricando i pronostici…</div>`;return}
