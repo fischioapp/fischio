@@ -1,10 +1,12 @@
-# Aggiorna i pronostici ogni ora e pubblica il sito su GitHub Pages.
+# Aggiorna i pronostici (almeno ogni ora) e pubblica il sito su GitHub Pages.
 # Funziona da solo sui server di GitHub: il computer può restare spento.
 name: Aggiorna pronostici
 
 on:
   schedule:
-    - cron: "7 * * * *"          # ogni ora, al minuto 7 (orario UTC)
+    # GitHub salta o ritarda spesso i lavori programmati: partiamo 3 volte all'ora e il primo
+    # passo fa fermare il giro se i dati sono già freschi (meno di 40 minuti).
+    - cron: "11,31,51 * * * *"   # orario UTC
   workflow_dispatch:            # pulsante "Run workflow" per aggiornare subito
   push:
     branches: [main]
@@ -28,17 +30,28 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Controlla se i dati sono già freschi
+        id: fresco
+        env:
+          EVENTO: ${{ github.event_name }}
+          PROPRIETARIO: ${{ github.repository_owner }}
+          REPO: ${{ github.event.repository.name }}
+        run: python3 controllo_freschezza.py
+
       - uses: actions/setup-python@v5
+        if: steps.fresco.outputs.fresco != 'true'
         with:
           python-version: "3.12"
           cache: pip
 
       - name: Installa le librerie
+        if: steps.fresco.outputs.fresco != 'true'
         run: pip install -r requirements.txt
 
       # I CSV scaricati, le posizioni degli stadi e lo storico dei pronostici
       # restano da un aggiornamento all'altro grazie alla cache.
       - name: Recupera i dati salvati
+        if: steps.fresco.outputs.fresco != 'true'
         uses: actions/cache/restore@v4
         with:
           path: dati
@@ -46,12 +59,14 @@ jobs:
           restore-keys: dati-
 
       - name: Recupera lo storico dal sito (se la cache è vuota)
+        if: steps.fresco.outputs.fresco != 'true'
         run: |
           if [ ! -f dati/storico.json ]; then
             curl -sfL "https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/storico.json" -o dati/storico.json || rm -f dati/storico.json
           fi
 
       - name: Calcola i pronostici
+        if: steps.fresco.outputs.fresco != 'true'
         timeout-minutes: 30
         env:
           FOOTBALL_DATA_TOKEN: ${{ secrets.FOOTBALL_DATA_TOKEN }}
@@ -59,32 +74,37 @@ jobs:
         run: python calendario.py
 
       - name: Backtest settimanale (lunedì notte)
+        if: steps.fresco.outputs.fresco != 'true'
         run: |
           if [ "${{ github.event_name }}" = "workflow_dispatch" ] || { [ "$(date -u +%u)" = "1" ] && [ "$(date -u +%H)" -lt 1 ]; }; then
             python backtest.py || echo "Backtest non riuscito, resta quello precedente"
           fi
 
       - name: Controllo dei mercati sul passato (lunedì notte)
+        if: steps.fresco.outputs.fresco != 'true'
         run: |
           if [ "${{ github.event_name }}" = "workflow_dispatch" ] || { [ "$(date -u +%u)" = "1" ] && [ "$(date -u +%H)" -lt 3 ]; }; then
             python calibra_mercati.py SA PL PD BL1 FL1 PPL DED ELC B1 || echo "Controllo non riuscito, restano i valori precedenti"
           fi
 
       - name: Salva i dati per il prossimo giro
-        if: always()
+        if: always() && steps.fresco.outputs.fresco != 'true'
         uses: actions/cache/save@v4
         with:
           path: dati
           key: dati-${{ github.run_id }}
 
       - uses: actions/configure-pages@v5
+        if: steps.fresco.outputs.fresco != 'true'
 
       - uses: actions/upload-pages-artifact@v4
+        if: steps.fresco.outputs.fresco != 'true'
         with:
           path: docs
 
       - name: Pubblica il sito
         id: pubblica
+        if: steps.fresco.outputs.fresco != 'true'
         continue-on-error: true
         uses: actions/deploy-pages@v4
 
