@@ -244,6 +244,21 @@ def quando(q_utc):
     return loc, f"{GIORNI[loc.weekday()]} {loc.day} {MESI[loc.month - 1]}, {loc:%H:%M}"
 
 
+def assenze_partita(cod, p):
+    """Assenze note (solo Premier League, da Fantasy Premier League): None se non ci sono dati."""
+    if cod != "PL":
+        return None
+    try:
+        import assenze
+        h, a = assenze.per_squadra(p["h"]), assenze.per_squadra(p["a"])
+    except Exception as e:
+        print(f"Assenze non lette ({e})")
+        return None
+    if not h and not a:
+        return None
+    return {"h": h, "a": a, "fonte": "Fantasy Premier League"}
+
+
 def scheda(p, cod, modelli, df, quote):
     """p: dict con id, h, a (nomi da mostrare), ch, ca (nomi CSV), utc, stato, risultato, arbitro, coord."""
     info = LEGHE[cod]
@@ -301,6 +316,7 @@ def scheda(p, cod, modelli, df, quote):
         "ref": f"Arbitro: {p['arbitro']}" if p.get("arbitro") else "Arbitro: da designare",
         "p": [p1, px, 100 - p1 - px],
         "es": esatti,
+        "ass": assenze_partita(cod, p),
         "wx": p.get("wx") or {"Meteo": "non disponibile"},
         "s": [[nome, pr["attesi"][k]["casa"], pr["attesi"][k]["trasferta"]] for k, nome in ETICHETTE if k in pr["attesi"]],
         "f": note, "raw": raw, "csv": [ch, ca], "storico": bool(ch and ca),

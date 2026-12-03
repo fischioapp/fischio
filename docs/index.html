@@ -402,6 +402,10 @@ function apri(id,storia=true){
  else{h+=acc("Cosa giocare",`<p class="help">Partita già iniziata o finita: i consigli sono disponibili solo prima del fischio d'inizio.</p>`,true)}
  if(m.giocatori)h+=sezGiocatori(m);
  else if(m.stato==="programmata")h+=acc("Giocatori",`<p class="help">Per questa partita non ho ancora abbastanza dati sui singoli giocatori delle due squadre (servono almeno 3 partite recenti con statistiche).</p>`,false);
+ if(m.ass){const blocco=(nome,g)=>{const riga=(l,t)=>l.length?`<p class="help" style="margin:4px 0"><b>${t}:</b> ${l.map(v=>esc(v.n)+(v.t?" ("+esc(v.t)+")":"")).join("; ")}</p>`:"";
+   if(!g)return `<div style="margin-bottom:12px"><b>${esc(nome)}</b><p class="help" style="margin:4px 0">Dati non disponibili per questa squadra.</p></div>`;
+   const corpo=riga(g.out,"Fuori")+riga(g.dubbi,"Dubbi");return `<div style="margin-bottom:12px"><b>${esc(nome)}</b>${corpo||`<p class="help" style="margin:4px 0">Nessuna assenza importante segnalata.</p>`}</div>`};
+  h+=acc("Assenze e dubbi",blocco(m.h,m.ass.h)+blocco(m.a,m.ass.a)+`<p class="help">Fonte: ${esc(m.ass.fonte)}, aggiornata ad ogni ricalcolo. Elenca i giocatori che finora hanno giocato di più. Il modello non ne tiene ancora conto nelle percentuali.</p>`,true)}
  h+=acc(titoloStat,bodyStat,true)+acc("Meteo e modello",bodyMeteo,false);
  $("scheda").innerHTML=h;
  count($("p1"),a);count($("px"),x);count($("p2"),b);
