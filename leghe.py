@@ -16,15 +16,15 @@ forza: quanto è forte il campionato rispetto alla media europea (scala logaritm
 
 LEGHE = {
     # ------------------------------------------------ calendario da football-data.org
-    "SA":  {"nome": "Serie A",            "paese": "IT", "zona": "Italia",      "fd": "SA",  "co": "I1",  "forza": 0.20},
-    "PL":  {"nome": "Premier League",     "paese": "GB", "zona": "Inghilterra", "fd": "PL",  "co": "E0",  "forza": 0.30},
-    "PD":  {"nome": "La Liga",            "paese": "ES", "zona": "Spagna",      "fd": "PD",  "co": "SP1", "forza": 0.22},
-    "BL1": {"nome": "Bundesliga",         "paese": "DE", "zona": "Germania",    "fd": "BL1", "co": "D1",  "forza": 0.20},
-    "FL1": {"nome": "Ligue 1",            "paese": "FR", "zona": "Francia",     "fd": "FL1", "co": "F1",  "forza": 0.12},
-    "PPL": {"nome": "Primeira Liga",      "paese": "PT", "zona": "Portogallo",  "fd": "PPL", "co": "P1",  "forza": 0.05},
-    "DED": {"nome": "Eredivisie",         "paese": "NL", "zona": "Olanda",      "fd": "DED", "co": "N1",  "forza": 0.03},
-    "ELC": {"nome": "Championship",       "paese": "GB", "zona": "Inghilterra", "fd": "ELC", "co": "E1",  "forza": -0.05},
-    "BSA": {"nome": "Brasileirão",        "paese": "BR", "zona": "Brasile",     "fd": "BSA", "new": "BRA", "forza": -0.05},
+    "SA":  {"nome": "Serie A",            "paese": "IT", "zona": "Italia",      "fd": "SA",  "co": "I1",  "espn": "ita.1", "forza": 0.20},
+    "PL":  {"nome": "Premier League",     "paese": "GB", "zona": "Inghilterra", "fd": "PL",  "co": "E0",  "espn": "eng.1", "forza": 0.30},
+    "PD":  {"nome": "La Liga",            "paese": "ES", "zona": "Spagna",      "fd": "PD",  "co": "SP1", "espn": "esp.1", "forza": 0.22},
+    "BL1": {"nome": "Bundesliga",         "paese": "DE", "zona": "Germania",    "fd": "BL1", "co": "D1",  "espn": "ger.1", "forza": 0.20},
+    "FL1": {"nome": "Ligue 1",            "paese": "FR", "zona": "Francia",     "fd": "FL1", "co": "F1",  "espn": "fra.1", "forza": 0.12},
+    "PPL": {"nome": "Primeira Liga",      "paese": "PT", "zona": "Portogallo",  "fd": "PPL", "co": "P1",  "espn": "por.1", "forza": 0.05},
+    "DED": {"nome": "Eredivisie",         "paese": "NL", "zona": "Olanda",      "fd": "DED", "co": "N1",  "espn": "ned.1", "forza": 0.03},
+    "ELC": {"nome": "Championship",       "paese": "GB", "zona": "Inghilterra", "fd": "ELC", "co": "E1",  "espn": "eng.2", "forza": -0.05},
+    "BSA": {"nome": "Brasileirão",        "paese": "BR", "zona": "Brasile",     "fd": "BSA", "new": "BRA", "espn": "bra.1", "forza": -0.05},
     "CL":  {"nome": "Champions League",   "paese": None, "zona": "Europa",      "fd": "CL",  "espn": "uefa.champions", "coppa": True, "ignota": -0.05},
     # ------------------------------------------------ coppe: calendario dal sito pubblico di ESPN
     # ambito: in quali campionati cercare le squadre (None = tutti); ignota: forza di chi non è nei dati
