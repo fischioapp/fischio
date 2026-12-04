@@ -438,6 +438,14 @@ const vuoto=t=>`<div class="box"><p class="help">${t}</p></div>`;
 
 /* ---------------- coerenza tra schedine e salvataggio ---------------- */
 let salvate=store.get("salvate",[]);
+const IDB={ap(){return new Promise((ok,ko)=>{try{const r=indexedDB.open("fischio",1);r.onupgradeneeded=()=>r.result.createObjectStore("kv");r.onsuccess=()=>ok(r.result);r.onerror=()=>ko()}catch(e){ko()}})},
+ async put(k,v){try{const d=await this.ap();d.transaction("kv","readwrite").objectStore("kv").put(v,k)}catch(e){}},
+ async get(k){try{const d=await this.ap();return await new Promise(ok=>{const q=d.transaction("kv").objectStore("kv").get(k);q.onsuccess=()=>ok(q.result);q.onerror=()=>ok(undefined)})}catch(e){return undefined}}};
+function persisti(){store.set("salvate",salvate);store.set("salvate_bk",salvate);IDB.put("salvate",salvate)}
+const codiceBackup=()=>btoa(unescape(encodeURIComponent(JSON.stringify(salvate))));
+function unisciSalvate(arr){let n=0;if(!Array.isArray(arr))return -1;for(const x of arr){if(x&&x.sid&&Array.isArray(x.legs)&&!salvate.some(y=>y.sid===x.sid)){salvate.push(x);n++}}salvate.sort((a,b)=>String(b.salvata).localeCompare(String(a.salvata)));if(n)persisti();return n}
+try{if(navigator.storage&&navigator.storage.persist)navigator.storage.persist()}catch(e){}
+(async()=>{if(!salvate.length){let r=store.get("salvate_bk",[]);if(!r.length)r=(await IDB.get("salvate"))||[];if(r.length){unisciSalvate(r);if(typeof vista!=="undefined"&&vista==="schedine"&&typeof renderSched==="function")renderSched()}}else IDB.put("salvate",salvate)})();
 const ULT={mul:[],scal:null,mc:[]};
 function posizione(key){ // struttura di un mercato, per riconoscere gli esiti opposti sulla stessa partita
  const o={esito:null,gol:null,over:null,under:null};
@@ -497,12 +505,13 @@ function salvaTicket(tipo,i){
  if(!s)return;
  s.sid=sigDi(tipo,s.legs);s.salvata=new Date().toISOString();
  if(salvate.some(x=>x.sid===s.sid))return;
- salvate.unshift(s);store.set("salvate",salvate);
+ salvate.unshift(s);persisti();
 }
 function vistaSalvate(){
  const ora=Date.now();
  let h=`<p class="help" style="margin-top:16px">Qui restano le schedine che hai salvato, identiche a come le hai viste: non cambiano quando i dati si aggiornano. Le nuove multiple non contraddicono mai queste e non ripetono lo stesso tipo di esito sulla stessa partita. Per toglierne una, usa Rimuovi.</p>`;
- if(!salvate.length)return h+vuoto("Non hai ancora salvato nessuna schedina. Usa il tasto Salva su una multipla, una scalata o una MyCombo.");
+ const bk=`<div class="ctls" style="margin-top:14px"><div class="ctl"><span>Backup</span><button type="button" class="btn" id="bkcopia">Copia codice</button><button type="button" class="btn" id="bkincolla">Ripristina da codice</button></div></div>`;
+ if(!salvate.length)return h+vuoto("Non hai ancora salvato nessuna schedina. Usa il tasto Salva su una multipla, una scalata o una MyCombo.")+bk;
  const avv=[],viv=salvate.map(sc=>({sc,legs:sc.legs.filter(l=>new Date(l.ts).getTime()>ora)}));
  for(let a=0;a<viv.length;a++)for(let b=a+1;b<viv.length;b++)
   for(const [x,y] of conflitti(viv[a].legs,viv[b].legs))avv.push(`<li><b>${esc(x.partita)}</b>: in “${esc(viv[a].sc.titolo)}” hai ${esc(x.sel)}, in “${esc(viv[b].sc.titolo)}” hai ${esc(y.sel)}. Si contraddicono: una delle due perde di sicuro.</li>`);
@@ -513,7 +522,7 @@ function vistaSalvate(){
  h+=`<div class="tickets">${salvate.map((sc,i)=>ticket(sc.titolo,"salvata il "+new Date(sc.salvata).toLocaleDateString("it-IT",{day:"numeric",month:"short"}),
   sc.legs.map(l=>`<div class="leg"><div><b>${esc(l.sel)}</b><small>${esc(l.partita)}, ${esc(l.lega)}, ${esc(l.when)}${new Date(l.ts).getTime()<=ora?" · partita iniziata":""}</small></div><div class="num">${pc(l.p)}${l.quota>1?`<small>quota ~${q2(l.quota)}</small>`:""}</div></div>`).join(""),
   `<span>Probabilità: <b>${pc(sc.p)}</b></span>${sc.qmin?`<span>Gioca da <b>${q2(sc.qmin)}</b> in su</span>`:""}<span><button type="button" class="btn rimuovi" data-i="${i}">Rimuovi</button></span>`)).join("")}</div>`;
- return h;
+ return h+bk;
 }
 let smc=Object.assign({g:null,ls:[]},store.get("smc",{}));
 function myComboElenco(g){ // le combo "Equilibrata" delle partite che devono ancora iniziare: prima i campionati più seguiti, poi le più probabili
@@ -805,7 +814,9 @@ function renderSched(){
  el.innerHTML=h;
  el.querySelectorAll(".stake").forEach(st=>st.onchange=()=>{const v=parseFloat(st.value);if(v>0){puntata=v;renderSched()}});
  el.querySelectorAll(".salva").forEach(b=>b.onclick=()=>{salvaTicket(b.dataset.t,+b.dataset.i);renderSched()});
- el.querySelectorAll(".rimuovi").forEach(b=>b.onclick=()=>{salvate.splice(+b.dataset.i,1);store.set("salvate",salvate);renderSched()});
+ el.querySelectorAll(".rimuovi").forEach(b=>b.onclick=()=>{salvate.splice(+b.dataset.i,1);persisti();renderSched()});
+ const bc=$("bkcopia");if(bc)bc.onclick=async()=>{const c=codiceBackup();try{await navigator.clipboard.writeText(c);bc.textContent="Copiato ✓"}catch(e){prompt("Copia questo codice e conservalo:",c)}};
+ const bi=$("bkincolla");if(bi)bi.onclick=()=>{const c=prompt("Incolla qui il codice di backup:");if(!c)return;try{const n=unisciSalvate(JSON.parse(decodeURIComponent(escape(atob(c.trim())))));if(n<0)throw 0;alert(n?"Ripristinate "+n+" schedine.":"Nessuna schedina nuova: erano già presenti.");renderSched()}catch(e){alert("Codice non valido.")}};
  const rg=$("rigenera");if(rg)rg.onclick=()=>{smul.salt=(smul.salt||0)+1;store.set("smul",smul);renderSched()};
  const rs=$("rigscal");if(rs)rs.onclick=()=>{sscal.salt=(sscal.salt||0)+1;store.set("sscal",sscal);renderSched()};
  const am=$("aggmc");if(am)am.onclick=()=>{mcfreeze=null;store.set("mcfreeze",null);renderSched()};
