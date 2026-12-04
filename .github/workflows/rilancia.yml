@@ -1,0 +1,5 @@
+name: Rilancia aggiornamento
+on: {workflow_run: {workflows: ["Aggiorna pronostici"], types: [completed]}, workflow_dispatch: {}}
+permissions: {actions: write, contents: read}
+concurrency: {group: rilancia, cancel-in-progress: true}
+jobs: {rilancia: {runs-on: ubuntu-latest, timeout-minutes: 40, steps: [{name: Attendi e rilancia, env: {GH_TOKEN: "${{ github.token }}"}, run: "sleep 1500 && gh workflow run aggiorna.yml --repo ${{ github.repository }} --ref main"}]}}
