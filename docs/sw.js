@@ -1,5 +1,5 @@
 // Service worker: l'app si apre anche senza rete, mostrando gli ultimi dati scaricati.
-const VERSIONE = "fischio-v39";
+const VERSIONE = "fischio-v40";
 const GUSCIO = ["./", "index.html", "manifest.webmanifest", "icone/icona-192.png", "icone/icona-512.png"];
 
 self.addEventListener("install", e => {

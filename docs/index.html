@@ -594,7 +594,7 @@ function listaMyCombo(g,lsel,tutte){ // l'elenco resta quello finché non inizia
 let mulgen=store.get("mulgen",{});let scalgen=store.get("scalgen",{});if(store.get("mulver",0)!==37){mulgen={};scalgen={};store.set("mulgen",mulgen);store.set("scalgen",scalgen);store.set("mulver",37)}
 function multipleStabili(pg,g){ // stesse multiple finché non inizia una partita o premi Rigenera
  const ora=Date.now(),chiave=[g,smul.mix,smul.q,smul.salt||0].join("|");
- for(const k of Object.keys(mulgen))if(mulgen[k].every(r=>r.legs.every(l=>new Date(l.ts).getTime()+4*3600e3<=ora)))delete mulgen[k];
+ for(const k of Object.keys(mulgen))if(mulgen[k].some(r=>r.legs.some(l=>new Date(l.ts).getTime()<=ora)))delete mulgen[k];
  if(mulgen[chiave])return mulgen[chiave];
  const R=pg.length>=2?costruisciMultipla(pg,Number(smul.q),hashStr(chiave),smul.mix):[];
  if(R.length){mulgen[chiave]=R;const ks=Object.keys(mulgen);if(ks.length>20)delete mulgen[ks[0]]}
@@ -969,7 +969,8 @@ const STOP=new Set(["club","calcio","the","del","von","cfc","afc"]);
 const tk=s=>norm(String(s||"")).replace(/[^a-z0-9]+/g," ").split(" ").filter(w=>w.length>2&&!STOP.has(w));
 function sim(a,b){const A=tk(a),B=tk(b);if(!A.length||!B.length)return 0;let n=0;
  for(const x of A)if(B.some(y=>x===y||y.startsWith(x)||x.startsWith(y)))n++;return n/Math.min(A.length,B.length)}
-const simMax=(nome,t)=>Math.max(...[t.displayName,t.shortDisplayName,t.name,t.location].filter(Boolean).map(n=>sim(nome,n)),0);
+const ALIAS_SQ={"barça":"Barcelona","barca":"Barcelona"};
+const simMax=(nome,t)=>(nome=ALIAS_SQ[String(nome).toLowerCase()]||nome,Math.max(...[t.displayName,t.shortDisplayName,t.name,t.location].filter(Boolean).map(n=>sim(nome,n)),0));
 function candidatiLive(){const t=Date.now();
  return ((D&&D.partite)||[]).filter(m=>{if(m.stato==="finita"||!ESPN_LEGA[m.lega])return false;
   if(LIVE[m.id]&&LIVE[m.id].stato==="finita")return false;

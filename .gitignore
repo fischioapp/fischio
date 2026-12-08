@@ -7,3 +7,5 @@ dati/*
 !dati/geo.json
 token.txt
 pubblica.bat
+
+_to_delete/
