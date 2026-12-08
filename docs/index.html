@@ -200,6 +200,11 @@ th{color:var(--mute);font-weight:600;font-size:.76rem}
 .installa button{border:0;border-radius:10px;padding:7px 12px;background:var(--grad);color:#050507;font-weight:700;white-space:nowrap}
 input[type=number]{font:inherit;font-size:16px;width:80px;padding:3px 8px;border-radius:10px;border:1px solid var(--line);background:var(--panel2);color:var(--ink)}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+.ch{display:inline-block;min-width:22px;text-align:center;border-radius:6px;font-weight:700;padding:1px 6px;margin-right:3px;font-size:.74rem;color:#09090d}
+.ch.W{background:#4cc9f0}.ch.D{background:#ffd166}.ch.L{background:#ff5d73}
+.fm td,.fm th{padding:6px 5px;font-size:.78rem;border-top:1px solid #23232f}.fm th{color:var(--mute);font-weight:500;text-align:left}
+.fm td.n,.fm th.n{text-align:right;white-space:nowrap}.fm tr.med td{font-weight:700;color:#ffd166}
+.st.fin{color:#9aa0b5}.st.live{color:#ff5d73}.valq .vq.ok{color:#4cc9f0}.valq .vq.no{color:#ff5d73}.valq input{width:78px}
 </style>
 </head>
 <body>
@@ -413,10 +418,56 @@ function apri(id,storia=true){
    if(!g)return `<div style="margin-bottom:12px"><b>${esc(nome)}</b><p class="help" style="margin:4px 0">Dati non disponibili per questa squadra.</p></div>`;
    const corpo=riga(g.out,"Fuori")+riga(g.dubbi,"Dubbi");return `<div style="margin-bottom:12px"><b>${esc(nome)}</b>${corpo||`<p class="help" style="margin:4px 0">Nessuna assenza importante segnalata.</p>`}</div>`};
   h+=acc("Assenze e dubbi",blocco(m.h,m.ass.h)+blocco(m.a,m.ass.a)+`<p class="help">Fonte: ${esc(m.ass.fonte)}, aggiornata ad ogni ricalcolo. Elenca i giocatori che finora hanno giocato di più. Il modello non ne tiene ancora conto nelle percentuali.</p>`,true)}
- h+=acc(titoloStat,bodyStat,true)+acc("Meteo e modello",bodyMeteo,false);
- $("scheda").innerHTML=h;
+ h+=acc("Ultime partite (dati reali)",`<div id="formabox"><p class="help">Carico le ultime partite da ESPN…</p></div>`,true)+acc(titoloStat,bodyStat,true)+acc("Meteo e modello",bodyMeteo,false);
+ $("scheda").innerHTML=h;caricaForma(m);
  count($("p1"),a);count($("px"),x);count($("p2"),b);
  requestAnimationFrame(()=>requestAnimationFrame(()=>{const bar=$("bar");if(bar)[...bar.children].forEach((e,i)=>e.style.flexBasis=m.p[i]+"%");document.querySelectorAll(".duo i").forEach(e=>e.style.width=e.dataset.w+"%")}));
+}
+
+/* ---------------- dati reali da ESPN: ultime 5 partite, gialli, angoli, tiri ---------------- */
+const ESPNB="https://site.api.espn.com/apis/site/v2/sports/soccer/";
+let FORMA=store.get("forma",{});
+const ejson=async u=>{const r=await fetch(u);if(!r.ok)throw new Error("HTTP "+r.status);return r.json()};
+function statEspn(box,tid){const o={};try{const t=box.teams.find(x=>String(x.team.id)===String(tid));if(!t)return null;for(const x of t.statistics)o[x.name]=parseFloat(x.displayValue);}catch(e){return null}return Object.keys(o).length?o:null}
+async function formaSquadra(slug,tid,eventi){
+ const righe=await Promise.all(eventi.slice(0,5).map(async ev=>{
+  const casa=String(ev.homeTeamId)===String(tid);const hs=+ev.homeTeamScore,as=+ev.awayTeamScore;
+  const r={d:(ev.gameDate||"").slice(0,10),v:(ev.opponent&&ev.opponent.displayName)||"?",c:casa?"C":"T",s:casa?hs+"–"+as:as+"–"+hs,r:ev.gameResult||"",lg:ev.leagueAbbreviation||""};
+  try{const sm=await ejson(ESPNB+"all/summary?event="+ev.id);const st=statEspn(sm.boxscore,tid),av=statEspn(sm.boxscore,casa?ev.awayTeamId:ev.homeTeamId);
+   if(st){r.g=st.yellowCards;r.f=st.foulsCommitted;r.k=st.wonCorners;r.t=st.shotsOnTarget;r.tt=st.totalShots;r.p=st.possessionPct}
+   if(av){r.kc=av.wonCorners;r.tc=av.shotsOnTarget}}catch(e){}
+  return r}));
+ const med=k=>{const v=righe.map(x=>x[k]).filter(x=>typeof x==="number"&&!isNaN(x));return v.length?v.reduce((a,b)=>a+b,0)/v.length:null};
+ return {righe,med:{g:med("g"),f:med("f"),k:med("k"),t:med("t"),kc:med("kc"),tc:med("tc")}};
+}
+async function caricaForma(m){
+ const box=$("formabox");if(!box)return;
+ const c=FORMA[m.id];if(c&&Date.now()-c.t<4*36e5){box.innerHTML=renderForma(m,c.v);return}
+ const slug=ESPN_LEGA[m.lega];if(!slug){box.innerHTML=`<p class="help">Per questo campionato non ci sono ancora statistiche reali delle ultime partite.</p>`;return}
+ try{
+  const dd=dataDi(m).replace(/-/g,"");let evs=[];const date=[dd];if(+ora(m).slice(0,2)<8){const p=new Date(dataDi(m)+"T12:00:00");p.setDate(p.getDate()-1);date.push(p.toISOString().slice(0,10).replace(/-/g,""))}
+  for(const d of date){const j=await ejson(ESPNB+slug+"/scoreboard?dates="+d+"&limit=200");evs.push(...(j.events||[]))}
+  let best=null,bs=0;for(const e of evs){try{const cc=e.competitions[0];const h=cc.competitors.find(x=>x.homeAway==="home"),a=cc.competitors.find(x=>x.homeAway==="away");const sh=simMax(m.h,h.team),sa=simMax(m.a,a.team);if(sh>=.5&&sa>=.5&&sh+sa>bs){bs=sh+sa;best={e,h,a}}}catch(_){}}
+  if(!best){box.innerHTML=`<p class="help">Non trovo questa partita su ESPN: le ultime partite non sono disponibili.</p>`;return}
+  const sm=await ejson(ESPNB+slug+"/summary?event="+best.e.id);const l5=sm.lastFiveGames||[];
+  const trova=id=>l5.find(x=>String(x.team.id)===String(id));const lh=trova(best.h.team.id),la=trova(best.a.team.id);
+  if(!lh||!la){box.innerHTML=`<p class="help">ESPN non ha ancora le ultime partite di queste squadre.</p>`;return}
+  const [fh,fa]=await Promise.all([formaSquadra(slug,best.h.team.id,lh.events||[]),formaSquadra(slug,best.a.team.id,la.events||[])]);
+  const v={h:fh,a:fa,ids:[best.h.team.id,best.a.team.id]};FORMA[m.id]={t:Date.now(),v};const ks=Object.keys(FORMA);if(ks.length>40)delete FORMA[ks[0]];store.set("forma",FORMA);
+  if($("formabox"))$("formabox").innerHTML=renderForma(m,v);
+ }catch(e){if($("formabox"))$("formabox").innerHTML=`<p class="help">Non riesco a leggere i dati reali adesso (${esc(String(e.message||e))}). Riprova tra poco.</p>`}
+}
+function renderForma(m,v){
+ const nz=x=>x==null||isNaN(x)?"–":n1(x);
+ const blocco=(nome,f)=>{
+  const chips=f.righe.map(r=>`<span class="ch ${r.r}">${r.r==="W"?"V":r.r==="D"?"N":r.r==="L"?"P":"?"}</span>`).join("");
+  const tr=f.righe.map(r=>`<tr><td>${esc(r.d.slice(8)+"/"+r.d.slice(5,7))}<small style="display:block;color:var(--mute)">${esc(r.lg)}</small></td><td>${r.c==="C"?"":"@ "}${esc(r.v)}</td><td class="n"><b>${esc(r.s)}</b></td><td class="n">${nz(r.g)}</td><td class="n">${nz(r.k)}</td><td class="n">${nz(r.t)}</td><td class="n">${nz(r.f)}</td></tr>`).join("");
+  return `<div><h3>${esc(nome)} ${chips}</h3><div class="tabwrap"><table class="fm"><thead><tr><th>Data</th><th>Avversario</th><th class="n">Ris.</th><th class="n">Gialli</th><th class="n">Angoli</th><th class="n">Tiri in porta</th><th class="n">Falli</th></tr></thead><tbody>${tr}<tr class="med"><td colspan="3">Media ultime ${f.righe.length}</td><td class="n">${nz(f.med.g)}</td><td class="n">${nz(f.med.k)}</td><td class="n">${nz(f.med.t)}</td><td class="n">${nz(f.med.f)}</td></tr></tbody></table></div></div>`};
+ const sum=(a,b)=>a==null||b==null?null:a+b;
+ const tot=`<div class="pick"><b>Ammonizioni nella partita (media delle due squadre)</b><span class="pp">${nz(sum(v.h.med.g,v.a.med.g))}</span><small>somma delle medie ultime 5: ${esc(m.h)} ${nz(v.h.med.g)} + ${esc(m.a)} ${nz(v.a.med.g)}</small></div>
+ <div class="pick"><b>Angoli nella partita</b><span class="pp">${nz(sum(v.h.med.k,v.a.med.k))}</span><small>somma delle medie ultime 5: ${esc(m.h)} ${nz(v.h.med.k)} + ${esc(m.a)} ${nz(v.a.med.k)}</small></div>
+ <div class="pick"><b>Tiri in porta nella partita</b><span class="pp">${nz(sum(v.h.med.t,v.a.med.t))}</span><small>somma delle medie ultime 5: ${esc(m.h)} ${nz(v.h.med.t)} + ${esc(m.a)} ${nz(v.a.med.t)}</small></div>`;
+ return `<p class="help">Dati veri partite già giocate (fonte ESPN), tutte le competizioni: V vinta, N pari, P persa. Sono le ultime 5 di ciascuna squadra, non una previsione. @ vuol dire giocata in trasferta.</p><div class="cols">${blocco(m.h,v.h)}${blocco(m.a,v.a)}</div><div style="margin-top:14px">${tot}</div>`;
 }
 const RUOLI={A:"attaccante",C:"centrocampista",D:"difensore"};
 function sezGiocatori(m){
@@ -521,7 +572,7 @@ function vistaSalvate(){
  if(avv.length)h+=`<section class="box avv"><h3>Attenzione se le giochi tutte</h3><ul class="help" style="margin:8px 0 0 18px">${avv.join("")}</ul></section>`;
  h+=`<div class="tickets">${salvate.map((sc,i)=>ticket(sc.titolo,"salvata il "+new Date(sc.salvata).toLocaleDateString("it-IT",{day:"numeric",month:"short"}),
   sc.legs.map(l=>`<div class="leg"><div><b>${esc(l.sel)}</b><small>${esc(l.partita)}, ${esc(l.lega)}, ${esc(l.when)}${new Date(l.ts).getTime()<=ora?" · partita iniziata":""}</small></div><div class="num">${pc(l.p)}${l.quota>1?`<small>quota ~${q2(l.quota)}</small>`:""}</div></div>`).join(""),
-  `<span>Probabilità: <b>${pc(sc.p)}</b></span>${sc.qmin?`<span>Gioca da <b>${q2(sc.qmin)}</b> in su</span>`:""}<span><button type="button" class="btn rimuovi" data-i="${i}">Rimuovi</button></span>`)).join("")}</div>`;
+  `<span>Probabilità: <b>${pc(sc.p)}</b></span>${sc.qmin&&sc.tipo!=="mul"?`<span>Gioca da <b>${q2(sc.qmin)}</b> in su</span>`:""}<span><button type="button" class="btn rimuovi" data-i="${i}">Rimuovi</button></span>`)).join("")}</div>`;
  return h+bk;
 }
 let smc=Object.assign({g:null,ls:[]},store.get("smc",{}));
@@ -543,7 +594,7 @@ function listaMyCombo(g,lsel,tutte){ // l'elenco resta quello finché non inizia
 let mulgen=store.get("mulgen",{});let scalgen=store.get("scalgen",{});if(store.get("mulver",0)!==37){mulgen={};scalgen={};store.set("mulgen",mulgen);store.set("scalgen",scalgen);store.set("mulver",37)}
 function multipleStabili(pg,g){ // stesse multiple finché non inizia una partita o premi Rigenera
  const ora=Date.now(),chiave=[g,smul.mix,smul.q,smul.salt||0].join("|");
- for(const k of Object.keys(mulgen))if(mulgen[k].some(r=>r.legs.some(l=>new Date(l.ts).getTime()<=ora)))delete mulgen[k];
+ for(const k of Object.keys(mulgen))if(mulgen[k].every(r=>r.legs.every(l=>new Date(l.ts).getTime()+4*3600e3<=ora)))delete mulgen[k];
  if(mulgen[chiave])return mulgen[chiave];
  const R=pg.length>=2?costruisciMultipla(pg,Number(smul.q),hashStr(chiave),smul.mix):[];
  if(R.length){mulgen[chiave]=R;const ks=Object.keys(mulgen);if(ks.length>20)delete mulgen[ks[0]]}
@@ -554,7 +605,7 @@ function scalataStabile(pg,chiave0){ // la scalata resta la stessa finché non �
  const ora=Date.now(),chiave=chiave0+"|"+(sscal.salt||0);
  for(const k of Object.keys(scalgen)){const L=scalgen[k].legs;if(!L.length||new Date(L[L.length-1].ts).getTime()+3*3600e3<ora)delete scalgen[k]}
  if(scalgen[chiave])return scalgen[chiave];
- const r=costruisciScalata(pg,Number(sscal.n),Number(sscal.minq),hashStr(chiave),sscal.mix);
+ let r=null;const n0=Number(sscal.n);for(let nn=n0;nn>=2&&!r;nn--){r=costruisciScalata(pg,nn,Number(sscal.minq),hashStr(chiave),sscal.mix);if(r)r.ridotta=nn<n0?n0:0}
  if(r){scalgen[chiave]=r;const ks=Object.keys(scalgen);if(ks.length>12)delete scalgen[ks[0]]}
  store.set("scalgen",scalgen);
  return r;
@@ -719,7 +770,8 @@ function costruisciMultipla(pool,Q,seed,mix){
   if(compatibileConAltre(b,out))out.push(b);if(out.length>=3)break}
  return out.map(b=>({legs:b.legs.slice().sort((a,c)=>a.ts.localeCompare(c.ts)),p:b.legs.reduce((t,l)=>t*l.p,1),q:Math.exp(b.lq),qmin:b.legs.reduce((t,l)=>t*l.qmin,1)}));
 }
-function gambaQ(l){return `<div class="leg"><div><b>${esc(l.sel)}</b><small>${esc(l.partita)}, ${esc(l.lega)}, ${esc(l.when)}${l.r<.9?" · stima più incerta":""}</small></div><div class="num">${pc(l.p)}<small>quota ~${q2(l.quota)}</small></div></div>`}
+const statoLeg=l=>{const m=((D&&D.partite)||[]).find(x=>x.id===l.id);if(!m)return"";if(m.stato==="finita"&&m.risultato)return` · <b class="st fin">finita ${m.risultato[0]}–${m.risultato[1]}</b>`;if(m.stato==="in_corso")return` · <b class="st live">in corso${m.risultato?" "+m.risultato[0]+"–"+m.risultato[1]:""}${m.min?" "+esc(m.min):""}</b>`;return""};
+function gambaQ(l){return `<div class="leg"><div><b>${esc(l.sel)}</b><small>${esc(l.partita)}, ${esc(l.lega)}, ${esc(l.when)}${statoLeg(l)}${l.r<.9?" · stima più incerta":""}</small></div><div class="num">${pc(l.p)}<small>quota ~${q2(l.quota)}</small></div></div>`}
 function vistaMultiple(){
  const {P,n:escl}=escludiContraddizioni(poolSel(smul.mix));const g=giornoScelto(smul,P);const pgg=g==="TUTTI"?P:P.filter(x=>x.day===g);
  const IL=infoLeghe(pgg);LGSCUR=IL;const lsel=(smul.ls||[]).filter(x=>IL.nomi.includes(x));const pg=lsel.length?pgg.filter(x=>lsel.includes(x.lega)):pgg;const lg=lsel.join(",");
@@ -733,7 +785,7 @@ function vistaMultiple(){
  h+=`<div class="ctl"><span>Multiple</span><button type="button" class="btn" id="rigenera">Rigenera</button></div><p class="help">Le multiple restano queste finché non premi Rigenera o inizia una delle partite: puoi cambiare giorno o quota e tornare, le ritrovi uguali. Se la stessa partita compare in più multiple, ogni volta ha un esito di tipo diverso ma coerente con gli altri (per esempio Gol in una, multigol della squadra di casa in un'altra, mai Gol e NoGol).${escl?` Ho escluso ${escl} selezioni che contraddicono o ripetono quelle delle schedine che hai salvato.`:""}</p>`;
  const R=multipleStabili(pg,g+"|"+lg);ULT.mul=R;
  if(!R.length)return h+vuoto(`Per ${g==="TUTTI"?"questi giorni":"questo giorno"} non riesco a comporre una multipla vicina a quota ${q2(Number(smul.q))} con le partite disponibili. Prova un altro giorno, una quota più bassa o più tipi di selezione.`);
- h+=`<div class="tickets">${R.map((r,i)=>ticket(`Multipla ${i+1}: quota ~${q2(r.q)}`,`${r.legs.length} selezioni`,r.legs.map(gambaQ).join(""),`<span>Probabilità: <b>${pc(r.p)}</b></span><span>Gioca solo se la quota totale è almeno <b>${q2(r.qmin)}</b></span><span>Puntata <input type="number" class="stake" min="1" step="1" value="${puntata}" aria-label="Puntata in euro"> € vince ~<b>${(puntata*r.q).toFixed(2).replace(".",",")} €</b></span>${btnSalva("mul",i,r.legs)}`)).join("")}</div>
+ h+=`<div class="tickets">${R.map((r,i)=>ticket(`Multipla ${i+1}: quota stimata ~${q2(r.q)}`,`${r.legs.length} selezioni`,r.legs.map(gambaQ).join(""),`<span>Probabilità che escano tutte: <b>${pc(r.p)}</b></span><span>Puntata <input type="number" class="stake" min="1" step="1" value="${puntata}" aria-label="Puntata in euro"> € vince ~<b>${(puntata*r.q).toFixed(2).replace(".",",")} €</b></span><span class="valq">La tua quota <input type="number" class="qreale" step="0.01" min="1" data-p="${r.p}" placeholder="${q2(r.q)}" aria-label="Quota che ti dà il bookmaker"> <b class="vq"></b></span>${btnSalva("mul",i,r.legs)}`)).join("")}</div>
  <p class="help" style="margin-top:12px">Le probabilità si moltiplicano: una multipla con quota alta è una giocata rischiosa, anche se composta da selezioni singolarmente solide. Il cartellino e i tiri dei giocatori valgono solo se il giocatore scende in campo.</p>`;
  return h;
 }
@@ -742,7 +794,7 @@ function costruisciScalata(pool,n,minq,seed,mix){
  for(const x of pool){if(x.quota<minq)continue;(per[x.id]=per[x.id]||[]).push(x)}
  const matches=Object.values(per).map(l=>l.sort((a,b)=>b.p*b.r*b.w-a.p*a.r*a.w).slice(0,5));
  if(matches.length<n)return null;
- const R=rng(seed),GAP=2.75*3600e3;let best=null;
+ const R=rng(seed),GAP=2.1*3600e3;let best=null;
  for(let t=0;t<4000;t++){
   const ord=matches.map(l=>[-Math.log(R()+1e-9)/Math.pow(l[0].p*l[0].r*l[0].w*(l[0].imp||1),3),l]).sort((a,b)=>a[0]-b[0]);
   const sel=[];
@@ -765,17 +817,17 @@ function costruisciScalata(pool,n,minq,seed,mix){
 function vistaScalata(){
  const {P,n:esclS}=escludiContraddizioni(poolSel(sscal.mix));const g=giornoScelto(sscal,P,"TUTTI");const pgg=g==="TUTTI"?P:P.filter(x=>x.day===g);
  const IL=infoLeghe(pgg);LGSCUR=IL;const lsel=(sscal.ls||[]).filter(x=>IL.nomi.includes(x));const pg=lsel.length?pgg.filter(x=>lsel.includes(x.lega)):pgg;const lg=lsel.join(",");
- let h=`<p class="help" style="margin-top:16px">Scalata: giochi un passo alla volta e reinvesti tutto l'incasso nel passo dopo; se un passo salta, finisce lì. Ogni passo ha una quota di almeno quella scelta e i passi sono su partite diverse, distanziate di quasi 3 ore perché il risultato del passo prima sia già noto. Più la quota minima è alta, meno è probabile ogni passo (quota 1,50 vuol dire al massimo il 62% circa).</p>
+ let h=`<p class="help" style="margin-top:16px">Scalata: giochi un passo alla volta e reinvesti tutto l'incasso nel passo dopo; se un passo salta, finisce lì. Ogni passo ha una quota di almeno quella scelta e i passi sono su partite diverse, distanziate di almeno 2 ore perché il risultato del passo prima sia già noto. Più la quota minima è alta, meno è probabile ogni passo (quota 1,50 vuol dire al massimo il 62% circa).</p>
  <div class="ctls">${riga("Giorno","sg",sscal,[["TUTTI","Tutti i giorni"],...giorniPool(P).map(d=>[d,etichettaGiorno(d)])],g)}
  ${IL.nomi.length>1?rigaM("Campionati","sl",IL,lsel):""}
  ${riga("Passi","sn",sscal,[3,4,5,6,8].map(x=>[x,String(x)]),sscal.n)}
  ${riga("Quota minima per passo","smq",sscal,[1.3,1.5,1.7,2,2.5].map(x=>[x,q2(x)]),sscal.minq)}
  ${riga("Selezioni","smix",sscal,MIXOPT,sscal.mix)}</div>
  <div class="ctl"><span>Scalata</span><button type="button" class="btn" id="rigscal">Rigenera</button></div><p class="help">La scalata resta questa finché non l'hai finita (o premi Rigenera): così puoi giocarla passo passo senza che cambi mentre aspetti le partite. Gioca il passo successivo solo dopo aver visto il risultato del precedente.</p>`;
- const r=scalataStabile(pg,g+"|"+lg+"|"+sscal.mix+"|"+sscal.n+"|"+sscal.minq);
+ const r=scalataStabile(pg,g+"|"+lg+"|"+sscal.mix+"|"+sscal.n+"|"+sscal.minq);if(r&&r.ridotta)h+=`<p class="help"><b>Hai chiesto ${r.ridotta} passi, ma per questo giorno ci sono partite solo in ${r.legs.length} orari diversi:</b> la scalata ha ${r.legs.length} passi. Scegli "Tutti i giorni" per averne di più.</p>`;
  if(!r)return h+vuoto("Con queste scelte non ci sono abbastanza partite adatte. Prova un altro giorno, meno passi, una quota minima più bassa o più tipi di selezione.");
  ULT.scal=r;let cassa=puntata,righe="";
- r.legs.forEach((l,i)=>{const prima=cassa;cassa*=l.quota;righe+=`<div class="leg"><div><b>Passo ${i+1}: ${esc(l.sel)}</b><small>${esc(l.partita)}, ${esc(l.lega)}, ${esc(l.when)}${l.r<.9?" · stima più incerta":""}</small><small>Giochi ${prima.toFixed(2).replace(".",",")} € → se vinci incassi ${cassa.toFixed(2).replace(".",",")} €</small></div><div class="num">${pc(l.p)}<small>quota ~${q2(l.quota)}</small></div></div>`});
+ r.legs.forEach((l,i)=>{const prima=cassa;cassa*=l.quota;righe+=`<div class="leg"><div><b>Passo ${i+1}: ${esc(l.sel)}</b><small>${esc(l.partita)}, ${esc(l.lega)}, ${esc(l.when)}${statoLeg(l)}${l.r<.9?" · stima più incerta":""}</small><small>Giochi ${prima.toFixed(2).replace(".",",")} € → se vinci incassi ${cassa.toFixed(2).replace(".",",")} €</small></div><div class="num">${pc(l.p)}<small>quota ~${q2(l.quota)}</small></div></div>`});
  return h+`<div class="tickets">${ticket("Scalata a "+r.legs.length+" passi","in ordine di orario",righe,`<span>Puntata iniziale <input type="number" class="stake" min="1" step="1" value="${puntata}" aria-label="Puntata iniziale in euro"> €</span><span>Arrivi in fondo: <b>${pc(r.p)}</b></span><span>Incasso se vinci tutto: <b>${cassa.toFixed(2).replace(".",",")} €</b></span>${btnSalva("scal",0,r.legs)}`)}</div>${esclS?`<p class="help">Ho escluso ${esclS} selezioni che contraddicono o ripetono quelle delle schedine che hai salvato.</p>`:""}`;
 }
 function renderSched(){
@@ -812,6 +864,7 @@ function renderSched(){
   h+=GG&&(GG.tiri.length||GG.gialli.length)?`<div class="tickets">${GG.tiri.length?ticket("Almeno 1 tiro in porta","giocatori più probabili",GG.tiri.map(leg).join(""),"<span>Confronta con la quota del tuo bookmaker</span>"):""}${GG.gialli.length?ticket("Ammonizione","giocatori più a rischio cartellino",GG.gialli.map(leg).join(""),"<span>Il cartellino dipende molto dall'arbitro: è la giocata più incerta, anche quando la percentuale è la più alta della settimana</span>"):""}</div>`:vuoto("Le statistiche dei giocatori ci sono per Serie A, Premier, Liga, Bundesliga, Ligue 1, coppe europee e coppe nazionali principali: in questi giorni non ci sono partite adatte.");
  }
  el.innerHTML=h;
+el.querySelectorAll(".qreale").forEach(inp=>inp.oninput=()=>{const q=parseFloat(String(inp.value).replace(",","."));const p=parseFloat(inp.dataset.p);const o=inp.parentElement.querySelector(".vq");if(!(q>1)){o.textContent="";return}const v=q*p-1;o.className="vq "+(v>0?"ok":"no");o.textContent=v>0?"Valore +"+Math.round(v*100)+"%: conviene":"Valore "+Math.round(v*100)+"%: non conviene"});
  el.querySelectorAll(".stake").forEach(st=>st.onchange=()=>{const v=parseFloat(st.value);if(v>0){puntata=v;renderSched()}});
  el.querySelectorAll(".salva").forEach(b=>b.onclick=()=>{salvaTicket(b.dataset.t,+b.dataset.i);renderSched()});
  el.querySelectorAll(".rimuovi").forEach(b=>b.onclick=()=>{salvate.splice(+b.dataset.i,1);persisti();renderSched()});
